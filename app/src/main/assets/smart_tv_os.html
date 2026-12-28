@@ -1,0 +1,2353 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Android TV OS 14 — Google TV Experience</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <script>
+    if (window.tailwind) {
+      window.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+              mono: ['JetBrains Mono', 'monospace'],
+              serif: ['Playfair Display', 'Georgia', 'serif'],
+            },
+            colors: {
+              gtvbg: '#0c0f14',
+              gtvsurface: '#151922',
+              gtvcard: '#1c2230',
+            },
+          },
+        },
+      };
+    }
+  </script>
+
+  <style>
+    :root {
+      --accent-color: #8ab4f8;
+      --wallpaper-blur: 0px;
+      --wallpaper-dim: 0.42;
+      --tv-filter: none;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0c0f14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+      scroll-behavior: smooth;
+    }
+
+    #app-shell {
+      filter: var(--tv-filter);
+      transition: filter 0.35s ease;
+    }
+
+    /* Wallpaper Layer */
+    #wallpaper-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #wallpaper-visual {
+      position: absolute;
+      inset: -20px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(var(--wallpaper-blur));
+      transition: filter 0.25s ease, background 0.6s ease;
+    }
+
+    #wallpaper-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: blur(var(--wallpaper-blur));
+    }
+
+    #wallpaper-dimmer {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 10, 15, var(--wallpaper-dim));
+      transition: background 0.25s ease;
+    }
+
+    /* Hide Scrollbars */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Google TV 10-Foot Focus Ring */
+    .tv-focusable {
+      outline: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.2s ease,
+                  border-color 0.2s ease;
+    }
+
+    .tv-focusable.is-focused {
+      transform: scale(1.055);
+      box-shadow: 0 0 0 3px #ffffff, 0 18px 40px -10px rgba(0, 0, 0, 0.85), 0 0 24px rgba(255, 255, 255, 0.25);
+      z-index: 25;
+      position: relative;
+    }
+
+    .tv-focusable.nav-pill.is-focused {
+      transform: scale(1.06);
+      background-color: #ffffff;
+      color: #0c0f14;
+      box-shadow: 0 0 0 2px #ffffff, 0 10px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Glassmorphism */
+    .glass-panel {
+      background: rgba(18, 22, 31, 0.84);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+    }
+
+    /* Flip Clock Styling */
+    .flip-card {
+      position: relative;
+      background: linear-gradient(180deg, #1e2430 0%, #161b24 49%, #0e1218 50%, #1a202c 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .flip-card::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: rgba(0, 0, 0, 0.75);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Neon Digital Glow */
+    .neon-clock-text {
+      text-shadow: 0 0 12px var(--accent-color), 0 0 32px var(--accent-color), 0 0 60px rgba(138, 180, 248, 0.45);
+    }
+
+    /* Ken Burns for Art Gallery */
+    @keyframes kenBurns {
+      0% { transform: scale(1) translate(0, 0); }
+      100% { transform: scale(1.1) translate(-1.5%, -1%); }
+    }
+    .ken-burns {
+      animation: kenBurns 16s ease-in-out infinite alternate;
+    }
+
+    /* Google Assistant Wave */
+    @keyframes gWave {
+      0%, 100% { transform: scaleY(0.4); }
+      50% { transform: scaleY(1.3); }
+    }
+    .g-bar { animation: gWave 0.7s ease-in-out infinite; }
+    .g-bar:nth-child(2) { animation-delay: 0.12s; }
+    .g-bar:nth-child(3) { animation-delay: 0.24s; }
+    .g-bar:nth-child(4) { animation-delay: 0.36s; }
+
+    /* Toast */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-anim { animation: toastIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    .remote-btn:active { transform: scale(0.91); }
+  </style>
+</head>
+<body class="bg-gtvbg text-slate-100 antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- DYNAMIC HOME SCREEN WALLPAPER LAYER                                   -->
+  <!-- ===================================================================== -->
+  <div id="wallpaper-layer">
+    <div id="wallpaper-visual"></div>
+    <canvas id="wallpaper-canvas"></canvas>
+    <div id="wallpaper-dimmer"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN ANDROID TV / GOOGLE TV SHELL                                     -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="relative z-10 min-h-screen flex flex-col pb-24">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 w-full px-5 md:px-12 py-4 flex items-center justify-between gap-3 bg-gradient-to-b from-black/80 via-black/45 to-transparent backdrop-blur-md">
+      <!-- Left: Profile Chip & Search -->
+      <div class="flex items-center gap-2.5 md:gap-3.5">
+        <button id="btn-profile" data-nav-row="0" data-action="switch-profile" class="tv-focusable nav-pill flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20">
+          <span id="profile-avatar" class="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-400 flex items-center justify-center text-xs font-bold text-white">A</span>
+          <span id="profile-name" class="hidden xl:inline text-sm font-medium">Alex</span>
+        </button>
+
+        <button id="btn-search" data-nav-row="0" data-action="open-search" aria-label="Search" class="tv-focusable nav-pill flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-sm font-medium">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+          </svg>
+          <span class="hidden lg:inline">Search</span>
+        </button>
+      </div>
+
+      <!-- Center: Google TV Tabs -->
+      <nav class="flex items-center gap-1.5 md:gap-2 overflow-x-auto no-scrollbar py-1 px-1">
+        <button data-nav-row="0" data-tab="home" class="tv-focusable nav-pill tab-btn px-4 md:px-5 py-2 rounded-full text-sm md:text-base font-semibold bg-white text-slate-950">Home</button>
+        <button data-nav-row="0" data-tab="apps" class="tv-focusable nav-pill tab-btn px-4 md:px-5 py-2 rounded-full text-sm md:text-base font-medium text-slate-200 hover:bg-white/15">Apps</button>
+        <button data-nav-row="0" data-tab="playstore" class="tv-focusable nav-pill tab-btn px-4 md:px-5 py-2 rounded-full text-sm md:text-base font-medium text-slate-200 hover:bg-white/15 flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+            <path d="M3 2.5v19l10.5-9.5L3 2.5z" fill="#4285F4"/>
+            <path d="M13.5 12L3 2.5l14.2 7.2L13.5 12z" fill="#34A853"/>
+            <path d="M13.5 12l3.7 2.3L3 21.5 13.5 12z" fill="#EA4335"/>
+            <path d="M17.2 9.7L21 11.6c.6.3.6 1.1 0 1.4l-3.8 1.9L13.5 12l3.7-2.3z" fill="#FBBC05"/>
+          </svg>
+          <span>Play Store</span>
+        </button>
+        <button data-nav-row="0" data-tab="personalize" class="tv-focusable nav-pill tab-btn px-4 md:px-5 py-2 rounded-full text-sm md:text-base font-medium text-slate-200 hover:bg-white/15">Personalize</button>
+      </nav>
+
+      <!-- Right: Status Cluster -->
+      <div class="flex items-center gap-2 md:gap-3">
+        <!-- Notifications -->
+        <button id="btn-notifs" data-nav-row="0" data-action="show-notifs" title="Notifications" class="tv-focusable nav-pill relative p-2 rounded-full bg-white/10 hover:bg-white/20">
+          <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-sky-400"></span>
+        </button>
+
+        <!-- Ambient Quick Launch -->
+        <button id="btn-ambient-quick" data-nav-row="0" data-action="open-ambient" title="Launch Ambient Mode" class="tv-focusable nav-pill p-2 rounded-full bg-white/10 hover:bg-white/20">
+          <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="14" rx="2"/>
+            <path d="M8 20h8M12 18v2" stroke-linecap="round"/>
+            <circle cx="9" cy="9" r="1.5" fill="currentColor"/>
+            <path d="M5 15l4-4 3 3 3-2 4 3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <!-- Settings Gear -->
+        <button id="btn-settings" data-nav-row="0" data-action="open-settings" title="Quick Settings" class="tv-focusable nav-pill p-2 rounded-full bg-white/10 hover:bg-white/20">
+          <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+
+        <!-- Wi-Fi, Weather & Clock -->
+        <div class="hidden sm:flex items-center gap-3 pl-2.5 border-l border-white/15">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+          </svg>
+          <span class="hidden md:inline text-xs font-medium text-slate-300">24°C ☀</span>
+          <span id="topbar-clock" class="text-sm md:text-base font-semibold tabular-nums tracking-wide" style="color: var(--accent-color)">10:42 AM</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic View Container -->
+    <main id="main-view" class="flex-1 px-5 md:px-12 mt-2 space-y-9">
+      <!-- Rendered dynamically based on active tab -->
+    </main>
+
+    <!-- Bottom Keyboard Hint Bar -->
+    <footer class="px-5 md:px-12 pt-6 pb-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 border-t border-white/10 mt-10">
+      <div class="flex flex-wrap items-center gap-4">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">↑↓←→</kbd> D-Pad</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">Enter</kbd> Select</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-200 font-mono">Esc</kbd> Back</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>Android TV OS 14 • Google TV UI</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FLOATING ANDROID TV VIRTUAL REMOTE                                    -->
+  <!-- ===================================================================== -->
+  <button id="remote-toggle-btn" class="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 rounded-full glass-panel shadow-2xl hover:bg-white/15 transition text-sm font-semibold text-white border border-white/20">
+    <svg class="w-5 h-5" style="color: var(--accent-color)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <rect x="7" y="2" width="10" height="20" rx="3" />
+      <circle cx="12" cy="7" r="1.5" fill="currentColor" />
+      <path d="M12 12v4M10 14h4" stroke-linecap="round" />
+    </svg>
+    <span>TV Remote</span>
+  </button>
+
+  <div id="virtual-remote" class="fixed bottom-20 right-6 z-40 w-60 rounded-[2rem] glass-panel p-5 shadow-2xl border border-white/15 hidden flex-col items-center gap-3.5">
+    <div class="w-full flex items-center justify-between">
+      <button data-remote="power" title="Ambient / Screensaver" class="remote-btn w-10 h-10 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-400 flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-5.364a9 9 0 11-12.728 0"/></svg>
+      </button>
+      <button data-remote="assistant" title="Google Assistant" class="remote-btn w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+          <circle cx="9" cy="11" r="4" fill="#4285F4"/>
+          <circle cx="16.5" cy="9" r="2" fill="#EA4335"/>
+          <circle cx="16.5" cy="14.5" r="2.3" fill="#FBBC05"/>
+          <circle cx="20.5" cy="11" r="1.2" fill="#34A853"/>
+        </svg>
+      </button>
+      <button data-remote="mute" title="Mute" class="remote-btn w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7"/></svg>
+      </button>
+    </div>
+
+    <!-- D-Pad -->
+    <div class="relative w-36 h-36 rounded-full bg-slate-900/90 border border-white/10 flex items-center justify-center shadow-inner">
+      <button data-remote="up" class="remote-btn absolute top-1 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-200">▲</button>
+      <button data-remote="down" class="remote-btn absolute bottom-1 left-1/2 -translate-x-1/2 w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-200">▼</button>
+      <button data-remote="left" class="remote-btn absolute left-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-200">◀</button>
+      <button data-remote="right" class="remote-btn absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-200">▶</button>
+      <button data-remote="ok" class="remote-btn w-12 h-12 rounded-full bg-white text-slate-950 font-extrabold text-xs shadow-lg">OK</button>
+    </div>
+
+    <!-- Back, Home, Settings -->
+    <div class="w-full grid grid-cols-3 gap-2">
+      <button data-remote="back" class="remote-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">←</button>
+      <button data-remote="home" class="remote-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">⌂</button>
+      <button data-remote="settings" class="remote-btn py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold">⚙</button>
+    </div>
+
+    <!-- Volume -->
+    <div class="w-full flex items-center justify-between bg-slate-900/80 rounded-2xl p-1 border border-white/10">
+      <button data-remote="vol-down" class="remote-btn w-11 h-8 rounded-xl hover:bg-white/10 font-bold">−</button>
+      <span id="remote-vol-label" class="text-[11px] font-semibold text-slate-300 tabular-nums">VOL 70%</span>
+      <button data-remote="vol-up" class="remote-btn w-11 h-8 rounded-xl hover:bg-white/10 font-bold">+</button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- GOOGLE ASSISTANT OVERLAY                                              -->
+  <!-- ===================================================================== -->
+  <div id="assistant-overlay" class="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="glass-panel rounded-3xl px-8 py-5 border border-white/20 shadow-2xl flex items-center gap-5">
+      <div class="flex items-center gap-1.5 h-8">
+        <span class="g-bar w-1.5 h-5 rounded-full bg-[#4285F4]"></span>
+        <span class="g-bar w-1.5 h-7 rounded-full bg-[#EA4335]"></span>
+        <span class="g-bar w-1.5 h-6 rounded-full bg-[#FBBC05]"></span>
+        <span class="g-bar w-1.5 h-5 rounded-full bg-[#34A853]"></span>
+      </div>
+      <div>
+        <p id="assistant-text" class="text-base font-semibold text-white">Listening... Try saying "Open Play Store"</p>
+        <p class="text-xs text-slate-400">Google Assistant for Android TV</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APP DETAILS MODAL (PLAY STORE / INSTALLED APPS)                       -->
+  <!-- ===================================================================== -->
+  <div id="app-modal-backdrop" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
+    <div id="app-modal-card" class="max-w-xl w-full rounded-3xl glass-panel border border-white/15 p-7 md:p-8 shadow-2xl space-y-6">
+      <!-- Rendered dynamically -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SIMULATED TV APP / MEDIA PLAYER OVERLAY                               -->
+  <!-- ===================================================================== -->
+  <div id="app-runtime-overlay" class="fixed inset-0 z-50 bg-black hidden flex-col justify-between">
+    <canvas id="runtime-canvas" class="absolute inset-0 w-full h-full"></canvas>
+    <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/75 pointer-events-none"></div>
+
+    <div class="relative z-10 p-6 md:p-10 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <button id="runtime-exit-btn" class="tv-focusable px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold text-sm">← Exit App</button>
+        <div>
+          <h2 id="runtime-title" class="text-xl md:text-2xl font-bold text-white">App Title</h2>
+          <p id="runtime-subtitle" class="text-xs md:text-sm text-slate-300">Android TV 4K HDR Experience</p>
+        </div>
+      </div>
+      <span id="runtime-badge" class="px-3 py-1 rounded-full bg-white/15 text-xs font-semibold text-sky-300">4K UHD</span>
+    </div>
+
+    <div id="runtime-center" class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
+      <!-- Custom simulated app UI -->
+    </div>
+
+    <div class="relative z-10 p-6 md:p-10 flex items-center justify-between text-xs text-slate-400">
+      <span>Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-white">Esc</kbd> to return to Android TV Home</span>
+      <span id="runtime-status">Playing • Dolby Atmos</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SEARCH OVERLAY                                                        -->
+  <!-- ===================================================================== -->
+  <div id="search-overlay" class="fixed inset-0 z-50 bg-[#0c0f14]/95 backdrop-blur-xl hidden flex-col p-6 md:p-12 overflow-y-auto">
+    <div class="max-w-5xl w-full mx-auto space-y-6">
+      <div class="flex items-center gap-4">
+        <button id="search-close-btn" class="px-4 py-3 rounded-2xl bg-white/10 hover:bg-white/20 font-semibold text-sm">← Back</button>
+        <input id="global-search-input" type="text" placeholder="Search apps on Play Store, movies, or settings..." class="flex-1 px-5 py-3.5 rounded-2xl bg-white/10 border border-white/15 text-white text-lg placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+      </div>
+      <div id="global-search-results" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ANDROID TV QUICK SETTINGS DRAWER                                      -->
+  <!-- ===================================================================== -->
+  <div id="settings-backdrop" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden justify-end">
+    <aside class="w-full max-w-md h-full glass-panel border-l border-white/15 p-6 md:p-7 flex flex-col justify-between overflow-y-auto">
+      <div class="space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-2xl font-bold text-white">Quick Settings</h2>
+            <p class="text-xs text-slate-400">Android TV OS 14 • Google TV</p>
+          </div>
+          <button id="settings-close-btn" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold">✕</button>
+        </div>
+
+        <!-- Quick Action Tiles -->
+        <div class="grid grid-cols-2 gap-3">
+          <button id="qs-ambient-btn" class="p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-left space-y-1 border border-white/10">
+            <p class="text-sm font-semibold text-white">Start Ambient</p>
+            <p class="text-[11px] text-slate-400">Launch screensaver</p>
+          </button>
+          <button id="qs-personalize-btn" class="p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-left space-y-1 border border-white/10">
+            <p class="text-sm font-semibold text-white">Wallpaper & Clock</p>
+            <p class="text-[11px] text-slate-400">Customize theme</p>
+          </button>
+          <button id="qs-sys-settings-btn" class="p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-left space-y-1 border border-white/10">
+            <p class="text-sm font-semibold text-sky-300">TV System Settings</p>
+            <p class="text-[11px] text-slate-400">Open Android Settings</p>
+          </button>
+          <button id="qs-playstore-real-btn" class="p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 text-left space-y-1 border border-white/10">
+            <p class="text-sm font-semibold text-emerald-300">Real Play Store</p>
+            <p class="text-[11px] text-slate-400">Install TV APKs</p>
+          </button>
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+            <p class="text-sm font-semibold text-sky-400">Wi-Fi Connected</p>
+            <p class="text-[11px] text-slate-400">Home_5GHz • 420 Mbps</p>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1">
+            <p class="text-sm font-semibold text-emerald-400">Bluetooth</p>
+            <p class="text-[11px] text-slate-400">Remote & Soundbar</p>
+          </div>
+        </div>
+
+        <!-- Dynamic Storage Meter -->
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+          <div class="flex justify-between text-xs font-semibold">
+            <span class="text-slate-300">Internal Shared Storage</span>
+            <span id="qs-storage-text" class="text-sky-400">12.4 GB / 32 GB</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div id="qs-storage-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-500" style="width: 38%"></div>
+          </div>
+        </div>
+
+        <!-- Picture Mode -->
+        <div class="space-y-2.5">
+          <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Picture Mode</label>
+          <div class="grid grid-cols-2 gap-2" id="qs-picture-group">
+            <button data-pic="Standard" class="pic-btn py-2 rounded-xl text-xs font-semibold">Standard</button>
+            <button data-pic="Vivid" class="pic-btn py-2 rounded-xl text-xs font-semibold">Vivid</button>
+            <button data-pic="Cinema" class="pic-btn py-2 rounded-xl text-xs font-semibold">Cinema</button>
+            <button data-pic="OLED Dark" class="pic-btn py-2 rounded-xl text-xs font-semibold">OLED Dark</button>
+          </div>
+        </div>
+
+        <!-- Sound Mode -->
+        <div class="space-y-2.5">
+          <label class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Sound Mode</label>
+          <div class="grid grid-cols-3 gap-2" id="qs-sound-group">
+            <button data-snd="Dolby Atmos" class="snd-btn py-2 rounded-xl text-xs font-semibold">Dolby Atmos</button>
+            <button data-snd="Night" class="snd-btn py-2 rounded-xl text-xs font-semibold">Night</button>
+            <button data-snd="Music" class="snd-btn py-2 rounded-xl text-xs font-semibold">Music</button>
+          </div>
+        </div>
+
+        <!-- Volume Slider -->
+        <div class="space-y-2">
+          <div class="flex justify-between text-xs font-semibold text-slate-300">
+            <span>Volume</span>
+            <span id="qs-vol-label" class="text-sky-400">70%</span>
+          </div>
+          <input id="qs-vol-slider" type="range" min="0" max="100" value="70" class="w-full accent-sky-400 cursor-pointer" />
+        </div>
+
+        <!-- UI Sounds Toggle -->
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/10">
+          <div>
+            <p class="text-sm font-semibold text-white">UI Navigation Sounds</p>
+            <p class="text-[11px] text-slate-400">Web Audio click feedback</p>
+          </div>
+          <button id="qs-sound-toggle" class="px-4 py-1.5 rounded-full text-xs font-bold">ON</button>
+        </div>
+      </div>
+
+      <div class="pt-5 mt-5 border-t border-white/10 text-[11px] text-slate-400 flex justify-between">
+        <span>Android TV OS 14 (Build U14.26)</span>
+        <span>4K HDR10+</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- AMBIENT MODE / SCREENSAVER OVERLAY                                    -->
+  <!-- ===================================================================== -->
+  <div id="ambient-overlay" class="fixed inset-0 z-50 bg-black hidden flex-col justify-between overflow-hidden">
+    <!-- Background Layer for Art Gallery / CSS -->
+    <div id="ambient-art-bg" class="absolute inset-0 hidden"></div>
+    <!-- Canvas Layer for Animated Screensavers -->
+    <canvas id="ambient-canvas" class="absolute inset-0 w-full h-full"></canvas>
+
+    <!-- Top Info (Art attribution or subtle status) -->
+    <div class="relative z-10 p-8 md:p-12 flex justify-between items-start pointer-events-none">
+      <div id="ambient-art-meta" class="hidden px-4 py-2 rounded-2xl bg-black/45 backdrop-blur-md border border-white/10">
+        <p id="ambient-art-title" class="text-sm font-semibold text-white">Solstice Ridge</p>
+        <p id="ambient-art-author" class="text-xs text-slate-300">Google TV Curated Gallery</p>
+      </div>
+      <div class="ml-auto px-3.5 py-1.5 rounded-full bg-black/40 backdrop-blur-md text-[11px] text-slate-300 border border-white/10">
+        Move mouse or press ↓ for controls • Esc to exit
+      </div>
+    </div>
+
+    <!-- Clock Container (supports OLED burn-in shift) -->
+    <div id="ambient-clock-wrapper" class="relative z-10 flex-1 flex items-center justify-center p-8 transition-transform duration-1000">
+      <div id="ambient-clock-mount"></div>
+    </div>
+
+    <!-- Floating Quick-Switch Dock -->
+    <div id="ambient-dock" class="relative z-20 mx-auto mb-8 px-5 py-3.5 rounded-3xl glass-panel border border-white/20 shadow-2xl flex flex-wrap items-center justify-center gap-3 transition-all duration-300 opacity-0 translate-y-6 pointer-events-none">
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Screensaver:</span>
+        <select id="dock-screensaver-select" class="bg-white/10 text-white text-xs font-semibold rounded-xl px-3 py-1.5 border border-white/15 focus:outline-none">
+          <option value="gallery" class="bg-slate-900">Art Gallery Slideshow</option>
+          <option value="aurora" class="bg-slate-900">Aurora Borealis</option>
+          <option value="starfield" class="bg-slate-900">Cosmic Starfield</option>
+          <option value="synthgrid" class="bg-slate-900">Retro Synth Grid</option>
+          <option value="oled" class="bg-slate-900">Minimal OLED Dark</option>
+          <option value="rain" class="bg-slate-900">Cozy Night Rain & Fireflies</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Clock:</span>
+        <select id="dock-clock-select" class="bg-white/10 text-white text-xs font-semibold rounded-xl px-3 py-1.5 border border-white/15 focus:outline-none">
+          <option value="classic" class="bg-slate-900">Google TV Classic</option>
+          <option value="flip" class="bg-slate-900">Retro Flip Clock</option>
+          <option value="analog" class="bg-slate-900">Analog Minimalist</option>
+          <option value="stacked" class="bg-slate-900">Bold Stacked</option>
+          <option value="neon" class="bg-slate-900">Neon Digital</option>
+          <option value="editorial" class="bg-slate-900">Editorial Frame</option>
+        </select>
+      </div>
+
+      <button id="dock-weather-toggle" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white">Weather: ON</button>
+      <button id="dock-exit-btn" class="px-4 py-1.5 rounded-xl bg-white text-slate-950 text-xs font-bold">Exit Ambient</button>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
+
+  <!-- Hidden File Input for Custom Wallpaper -->
+  <input id="custom-wallpaper-input" type="file" accept="image/*" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- COMPLETE ANDROID TV OS APPLICATION LOGIC                              -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -------------------------------------------------------------------
+         1. DEFAULT STATE & LOCALSTORAGE PERSISTENCE
+      ------------------------------------------------------------------- */
+      const STORAGE_KEY = 'android_tv_os_v14_state';
+      const DEFAULT_INSTALLED = ['youtube', 'playstore', 'mediaplayer', 'settings', 'netflix', 'spotify'];
+
+      const defaultSettings = {
+        installedApps: [...DEFAULT_INSTALLED],
+        wallpaper: 'midnight-aurora',
+        customWallpaperData: null,
+        wallpaperBlur: 0,
+        wallpaperDim: 0.42,
+        screensaver: 'aurora',
+        clockStyle: 'classic',
+        clockFormat: '12h',
+        showSeconds: false,
+        showDateWeather: true,
+        accentColor: '#8ab4f8',
+        uiSounds: true,
+        volume: 70,
+        muted: false,
+        pictureMode: 'Standard',
+        soundMode: 'Dolby Atmos',
+        idleTimerSec: 0 // 0 = Off, 30, 60, 300
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultSettings };
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaultSettings,
+            ...parsed,
+            installedApps: Array.isArray(parsed.installedApps) && parsed.installedApps.length
+              ? parsed.installedApps
+              : [...DEFAULT_INSTALLED]
+          };
+        } catch (e) {
+          return { ...defaultSettings };
+        }
+      }
+
+      const prefs = loadState();
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch (e) {
+          // Handle quota exceeded gracefully (e.g. very large custom wallpaper)
+        }
+      }
+
+      const runtime = {
+        activeTab: 'home',
+        playCategory: 'Featured',
+        playSearch: '',
+        activeOverlay: null, // 'modal' | 'runtime' | 'search' | 'settings' | 'ambient' | null
+        focusRow: 0,
+        focusCol: 2,
+        profileIdx: 0,
+        profiles: [
+          { name: 'Alex', initial: 'A', grad: 'from-blue-500 to-cyan-400' },
+          { name: 'Priya', initial: 'P', grad: 'from-fuchsia-500 to-rose-500' },
+          { name: 'Kids', initial: 'K', grad: 'from-amber-400 to-orange-500' }
+        ],
+        wallpaperRaf: null,
+        ambientRaf: null,
+        runtimeRaf: null,
+        galleryTimer: null,
+        oledShiftTimer: null,
+        dockTimer: null,
+        idleTimer: null
+      };
+
+      /* -------------------------------------------------------------------
+         2. WEB AUDIO UI SOUNDS
+      ------------------------------------------------------------------- */
+      let audioCtx = null;
+      function playSound(type) {
+        if (!prefs.uiSounds || prefs.muted) return;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (!audioCtx) return;
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'move') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(340, now + 0.04);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.start(now); osc.stop(now + 0.05);
+          } else if (type === 'select') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(480, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+            osc.start(now); osc.stop(now + 0.11);
+          } else if (type === 'back') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(200, now + 0.07);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now); osc.stop(now + 0.09);
+          }
+        } catch (e) {}
+      }
+
+      /* -------------------------------------------------------------------
+         3. CATALOG: 20 ANDROID TV APPS (PLAY STORE + PRE-INSTALLED)
+      ------------------------------------------------------------------- */
+      const APP_CATALOG = [
+        { id: 'youtube', name: 'YouTube', category: 'Entertainment', sizeMB: 84, rating: '4.7', system: true, bg: 'from-red-600 to-rose-800', accent: '#ef4444', desc: 'Watch 4K HDR videos, live streams, music, and Shorts tailored for your Android TV.', icon: '<svg class="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 00.5 6.2 31.4 31.4 0 000 12a31.4 31.4 0 00.5 5.8 3 3 0 002.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 002.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>' },
+        { id: 'playstore', name: 'Play Store', category: 'Tools', sizeMB: 45, rating: '4.8', system: true, bg: 'from-slate-800 to-slate-950', accent: '#4285F4', desc: 'Discover and download thousands of Android TV apps, games, and streaming services.', icon: '<svg class="w-9 h-9" viewBox="0 0 24 24" fill="none"><path d="M3 2.5v19l10.5-9.5L3 2.5z" fill="#4285F4"/><path d="M13.5 12L3 2.5l14.2 7.2L13.5 12z" fill="#34A853"/><path d="M13.5 12l3.7 2.3L3 21.5 13.5 12z" fill="#EA4335"/><path d="M17.2 9.7L21 11.6c.6.3.6 1.1 0 1.4l-3.8 1.9L13.5 12l3.7-2.3z" fill="#FBBC05"/></svg>' },
+        { id: 'mediaplayer', name: 'Media Player', category: 'Tools', sizeMB: 38, rating: '4.6', system: true, bg: 'from-sky-600 to-indigo-800', accent: '#38bdf8', desc: 'Built-in Android TV 4K HDR local & network media player with Dolby Atmos passthrough.', icon: '<svg class="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>' },
+        { id: 'settings', name: 'Settings', category: 'Tools', sizeMB: 22, rating: '4.9', system: true, bg: 'from-slate-600 to-slate-800', accent: '#94a3b8', desc: 'Configure Android TV display, sound, storage, network, and personalization.', icon: '<svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>' },
+        { id: 'netflix', name: 'Netflix', category: 'Entertainment', sizeMB: 96, rating: '4.6', bg: 'from-neutral-900 via-red-950 to-black', accent: '#e50914', desc: 'Stream award-winning series, movies, documentaries, and 4K Dolby Vision originals.', icon: '<span class="text-4xl font-black text-red-600">N</span>' },
+        { id: 'prime', name: 'Prime Video', category: 'Entertainment', sizeMB: 92, rating: '4.5', bg: 'from-sky-500 to-blue-900', accent: '#0ea5e9', desc: 'Watch Amazon Originals, blockbuster movies, and live sports in 4K UHD.', icon: '<span class="text-lg font-extrabold text-white tracking-tight">prime</span>' },
+        { id: 'disney', name: 'Disney+', category: 'Entertainment', sizeMB: 88, rating: '4.7', bg: 'from-blue-700 via-indigo-900 to-slate-950', accent: '#6366f1', desc: 'Endless entertainment from Disney, Pixar, Marvel, Star Wars, and National Geographic.', icon: '<span class="text-xl font-extrabold text-sky-200">Disney+</span>' },
+        { id: 'crunchyroll', name: 'Crunchyroll', category: 'Entertainment', sizeMB: 74, rating: '4.8', bg: 'from-orange-500 to-amber-700', accent: '#f97316', desc: 'Stream the world\'s largest anime library with simulcasts straight from Japan.', icon: '<span class="text-2xl font-black text-white">CR</span>' },
+        { id: 'twitch', name: 'Twitch', category: 'Entertainment', sizeMB: 65, rating: '4.4', bg: 'from-purple-600 to-violet-900', accent: '#9333ea', desc: 'Watch live esports, gaming streams, music, and interactive creator channels.', icon: '<span class="text-xl font-black text-white">twitch</span>' },
+        { id: 'spotify', name: 'Spotify', category: 'Music', sizeMB: 58, rating: '4.8', bg: 'from-emerald-500 to-green-900', accent: '#10b981', desc: 'Play millions of songs, podcasts, and synced lyrics on your living room speakers.', icon: '<svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M7.5 10.5c3-1 6.5-.8 9.2.6M8.3 13.5c2.4-.7 5.2-.5 7.4.5M9.2 16.3c1.8-.5 3.9-.3 5.5.4"/></svg>' },
+        { id: 'vlc', name: 'VLC Media Player', category: 'Tools', sizeMB: 49, rating: '4.8', bg: 'from-orange-500 to-orange-700', accent: '#fb923c', desc: 'Open-source universal media player supporting MKV, MP4, FLAC, SMB shares, and subtitles.', icon: '<span class="text-xl font-black text-white">VLC</span>' },
+        { id: 'plex', name: 'Plex', category: 'Entertainment', sizeMB: 110, rating: '4.5', bg: 'from-amber-500 to-neutral-900', accent: '#f59e0b', desc: 'Stream your personal media library plus free live TV and on-demand movies.', icon: '<span class="text-xl font-black text-amber-300">plex&#9656;</span>' },
+        { id: 'kodi', name: 'Kodi', category: 'Entertainment', sizeMB: 128, rating: '4.6', bg: 'from-cyan-600 to-blue-900', accent: '#06b6d4', desc: 'Award-winning open-source home theater center with rich add-on ecosystem.', icon: '<span class="text-xl font-black text-white">KODI</span>' },
+        { id: 'mxplayer', name: 'MX Player', category: 'Tools', sizeMB: 54, rating: '4.4', bg: 'from-blue-600 to-indigo-800', accent: '#3b82f6', desc: 'Hardware-accelerated video player with multi-core decoding and subtitle gestures.', icon: '<span class="text-xl font-black text-white">MX</span>' },
+        { id: 'steamlink', name: 'Steam Link', category: 'Games', sizeMB: 62, rating: '4.5', bg: 'from-slate-800 to-blue-950', accent: '#38bdf8', desc: 'Stream your PC Steam library to your Android TV in 4K 60fps with controller support.', icon: '<span class="text-lg font-extrabold text-sky-300">STEAM</span>' },
+        { id: 'retroarch', name: 'RetroArch', category: 'Games', sizeMB: 145, rating: '4.7', bg: 'from-zinc-700 to-zinc-950', accent: '#a1a1aa', desc: 'All-in-one retro gaming frontend with shaders, netplay, and Bluetooth gamepad support.', icon: '<span class="text-base font-black text-white">RETRO</span>' },
+        { id: 'asphalt9', name: 'Asphalt 9 TV', category: 'Games', sizeMB: 1850, rating: '4.6', bg: 'from-rose-600 to-purple-950', accent: '#f43f5e', desc: 'Console-quality arcade hypercar racing built for big-screen Android TV gameplay.', icon: '<span class="text-xl font-black text-white">A9</span>' },
+        { id: 'sendfiles', name: 'Send Files to TV', category: 'Tools', sizeMB: 18, rating: '4.7', bg: 'from-teal-500 to-emerald-800', accent: '#14b8a6', desc: 'Fast local Wi-Fi file transfer between your Android phone, PC, and Android TV.', icon: '<span class="text-base font-black text-white">SFTTV</span>' },
+        { id: 'filemanager', name: 'File Manager+', category: 'Tools', sizeMB: 24, rating: '4.8', bg: 'from-amber-500 to-orange-700', accent: '#f59e0b', desc: 'Clean, D-pad friendly file explorer for local storage, USB drives, and cloud folders.', icon: '<span class="text-lg font-black text-white">FM+</span>' },
+        { id: 'smarttube', name: 'SmartTube', category: 'Entertainment', sizeMB: 34, rating: '4.9', bg: 'from-rose-700 to-slate-900', accent: '#fb7185', desc: 'Lightweight open-source video client with 4K60 HDR, SponsorBlock, and custom speed.', icon: '<span class="text-base font-black text-white">STube</span>' },
+        { id: 'speedtest', name: 'Speedtest', category: 'Tools', sizeMB: 29, rating: '4.6', bg: 'from-indigo-600 to-slate-950', accent: '#818cf8', desc: 'Check your Android TV Wi-Fi and Ethernet download speed, ping, and 4K readiness.', icon: '<span class="text-base font-black text-sky-300">SPEED</span>' },
+        { id: 'weather', name: 'Ambient Weather', category: 'Tools', sizeMB: 31, rating: '4.7', bg: 'from-sky-500 to-cyan-800', accent: '#38bdf8', desc: 'Live radar, hourly forecasts, and atmospheric big-screen weather dashboards.', icon: '<span class="text-2xl">&#9728;</span>' }
+      ];
+
+      function escapeAttr(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      /* -------------------------------------------------------------------
+         4. WALLPAPER DEFINITIONS (8 BUILT-IN + CUSTOM UPLOAD)
+      ------------------------------------------------------------------- */
+      const WALLPAPERS = [
+        { id: 'midnight-aurora', name: 'Midnight Aurora', desc: 'Flowing Material You mesh', animated: true, preview: 'linear-gradient(135deg, #090d16 0%, #1e1b4b 45%, #0284c7 100%)' },
+        { id: 'sunset-highway', name: 'Sunset Highway', desc: 'Golden synthwave horizon', animated: false, preview: 'linear-gradient(180deg, #1e1b4b 0%, #9d174d 45%, #f97316 80%, #0f172a 100%)' },
+        { id: 'deep-space', name: 'Deep Space Nebula', desc: 'Animated twinkling stars', animated: true, preview: 'radial-gradient(circle at 30% 30%, #4c1d95 0%, #0f172a 60%, #020617 100%)' },
+        { id: 'oled-black', name: 'OLED Pitch Black', desc: 'Pure #000000 with subtle glow', animated: false, preview: 'radial-gradient(circle at 80% 15%, rgba(138,180,248,0.18), #000000 55%)' },
+        { id: 'cyberpunk-rain', name: 'Cyberpunk Rain', desc: 'Neon magenta/cyan bokeh', animated: true, preview: 'linear-gradient(135deg, #090914 0%, #4a044e 50%, #083344 100%)' },
+        { id: 'mountain-dusk', name: 'Mountain Dusk', desc: 'Layered alpine twilight', animated: false, preview: 'linear-gradient(180deg, #0f172a 0%, #312e81 45%, #c084fc 80%, #0f172a 100%)' },
+        { id: 'emerald-mist', name: 'Emerald Mist', desc: 'Dark forest & light particles', animated: true, preview: 'linear-gradient(135deg, #022c22 0%, #064e3b 50%, #0f172a 100%)' },
+        { id: 'geometric-glass', name: 'Abstract Geometric Glass', desc: 'Architectural dark glass', animated: false, preview: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)' }
+      ];
+
+      const SCREENSAVERS = [
+        { id: 'gallery', name: 'Art Gallery Slideshow', desc: 'Curated procedural fine art & Ken Burns zoom' },
+        { id: 'aurora', name: 'Aurora Borealis', desc: 'Fluid flowing northern lights canvas' },
+        { id: 'starfield', name: 'Cosmic Starfield', desc: '3D depth-parallax stars drifting in space' },
+        { id: 'synthgrid', name: 'Retro Synth Grid', desc: 'Glowing cyberpunk neon perspective grid' },
+        { id: 'oled', name: 'Minimal OLED Dark', desc: 'Burn-in safe pure black with shifting clock' },
+        { id: 'rain', name: 'Cozy Night Rain & Fireflies', desc: 'Moody raindrops & glowing fireflies' }
+      ];
+
+      const CLOCK_STYLES = [
+        { id: 'classic', name: 'Google TV Classic', desc: 'Ultra-clean light sans-serif & weather pill' },
+        { id: 'flip', name: 'Retro Flip Clock', desc: 'Mechanical split-flap cards with hinge' },
+        { id: 'analog', name: 'Analog Minimalist', desc: 'Crisp SVG watch face with sweeping hands' },
+        { id: 'stacked', name: 'Bold Stacked', desc: 'Android 14/15 giant two-line stacked time' },
+        { id: 'neon', name: 'Neon Digital', desc: 'Glowing futuristic monospace LED clock' },
+        { id: 'editorial', name: 'Editorial Frame', desc: 'Luxury serif typography with thin date rule' }
+      ];
+
+      const ACCENT_COLORS = [
+        { name: 'Google Blue', hex: '#8ab4f8' },
+        { name: 'Emerald', hex: '#34d399' },
+        { name: 'Sunset Orange', hex: '#fb923c' },
+        { name: 'Rose Pink', hex: '#fb7185' },
+        { name: 'Violet', hex: '#a78bfa' },
+        { name: 'Pure White', hex: '#ffffff' }
+      ];
+
+      /* -------------------------------------------------------------------
+         5. TOAST & STORAGE CALCULATION
+      ------------------------------------------------------------------- */
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast-container');
+        el.innerHTML = `<div class="toast-anim px-5 py-2.5 rounded-full glass-panel border border-white/20 text-white text-sm font-semibold shadow-2xl flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background: var(--accent-color)"></span><span>${msg}</span></div>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.innerHTML = ''; }, 2400);
+      }
+
+      function getStorageStats() {
+        const baseOSGB = 9.8;
+        const appsMB = prefs.installedApps.reduce((sum, id) => {
+          const app = APP_CATALOG.find(a => a.id === id);
+          return sum + (app ? app.sizeMB : 0);
+        }, 0);
+        const usedGB = +(baseOSGB + appsMB / 1024).toFixed(1);
+        const totalGB = 32;
+        const pct = Math.min(98, Math.round((usedGB / totalGB) * 100));
+        return { usedGB, totalGB, pct };
+      }
+
+      function updateStorageUI() {
+        const { usedGB, totalGB, pct } = getStorageStats();
+        const txt = document.getElementById('qs-storage-text');
+        const bar = document.getElementById('qs-storage-bar');
+        if (txt) txt.textContent = `${usedGB} GB / ${totalGB} GB`;
+        if (bar) bar.style.width = `${pct}%`;
+      }
+
+      /* -------------------------------------------------------------------
+         6. WALLPAPER ENGINE (CSS + SVG + 60FPS CANVAS)
+      ------------------------------------------------------------------- */
+      const wpVisual = document.getElementById('wallpaper-visual');
+      const wpCanvas = document.getElementById('wallpaper-canvas');
+      const wpCtx = wpCanvas.getContext('2d');
+      let wpTick = 0;
+
+      function applyWallpaper() {
+        cancelAnimationFrame(runtime.wallpaperRaf);
+        document.documentElement.style.setProperty('--wallpaper-blur', `${prefs.wallpaperBlur}px`);
+        document.documentElement.style.setProperty('--wallpaper-dim', `${prefs.wallpaperDim}`);
+        document.documentElement.style.setProperty('--accent-color', prefs.accentColor);
+
+        wpCtx.clearRect(0, 0, wpCanvas.width, wpCanvas.height);
+
+        if (prefs.wallpaper === 'custom' && prefs.customWallpaperData) {
+          wpVisual.innerHTML = '';
+          wpVisual.style.background = `url("${prefs.customWallpaperData}") center / cover no-repeat`;
+          return;
+        }
+
+        const wp = WALLPAPERS.find(w => w.id === prefs.wallpaper) || WALLPAPERS[0];
+        wpVisual.style.background = wp.preview;
+        wpVisual.innerHTML = '';
+
+        // Add crisp SVG art for static scenic wallpapers
+        if (wp.id === 'sunset-highway') {
+          wpVisual.innerHTML = `
+            <svg class="w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1440 810">
+              <defs><linearGradient id="sunG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f43f5e"/></linearGradient></defs>
+              <circle cx="720" cy="430" r="145" fill="url(#sunG)" opacity="0.9"/>
+              <path d="M0 500 L240 390 L480 480 L720 420 L980 470 L1220 370 L1440 480 L1440 810 L0 810 Z" fill="#0f172a" opacity="0.88"/>
+              <path d="M620 810 L705 500 L735 500 L820 810 Z" fill="#1e293b"/>
+              <path d="M718 510 L722 510 L726 810 L714 810 Z" fill="#fb923c" opacity="0.7"/>
+            </svg>`;
+        } else if (wp.id === 'mountain-dusk') {
+          wpVisual.innerHTML = `
+            <svg class="w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1440 810">
+              <path d="M0 560 L260 360 L540 520 L860 320 L1180 490 L1440 380 L1440 810 L0 810 Z" fill="#1e1b4b" opacity="0.75"/>
+              <path d="M0 640 L340 460 L660 600 L1020 420 L1440 580 L1440 810 L0 810 Z" fill="#0f172a" opacity="0.92"/>
+            </svg>`;
+        } else if (wp.id === 'geometric-glass') {
+          wpVisual.innerHTML = `
+            <svg class="w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1440 810">
+              <polygon points="0,0 600,0 320,810 0,810" fill="rgba(255,255,255,0.03)"/>
+              <polygon points="500,0 1100,0 780,810 260,810" fill="rgba(138,180,248,0.05)"/>
+              <polygon points="950,0 1440,0 1440,810 680,810" fill="rgba(255,255,255,0.025)"/>
+            </svg>`;
+        }
+
+        if (wp.animated) {
+          wpCanvas.width = window.innerWidth;
+          wpCanvas.height = window.innerHeight;
+          animateWallpaper(wp.id);
+        }
+      }
+
+      function animateWallpaper(id) {
+        if (runtime.activeOverlay === 'ambient' || runtime.activeOverlay === 'runtime') {
+          runtime.wallpaperRaf = requestAnimationFrame(() => animateWallpaper(id));
+          return;
+        }
+        const w = wpCanvas.width;
+        const h = wpCanvas.height;
+        wpTick += 0.008;
+        wpCtx.clearRect(0, 0, w, h);
+
+        if (id === 'midnight-aurora') {
+          for (let i = 0; i < 3; i++) {
+            const x = w * (0.25 + 0.3 * i + 0.12 * Math.sin(wpTick + i * 2));
+            const y = h * (0.3 + 0.2 * Math.cos(wpTick * 0.8 + i));
+            const g = wpCtx.createRadialGradient(x, y, 20, x, y, w * 0.45);
+            g.addColorStop(0, i === 0 ? 'rgba(56,189,248,0.22)' : i === 1 ? 'rgba(139,92,246,0.20)' : 'rgba(16,185,129,0.16)');
+            g.addColorStop(1, 'transparent');
+            wpCtx.fillStyle = g;
+            wpCtx.fillRect(0, 0, w, h);
+          }
+        } else if (id === 'deep-space') {
+          for (let i = 0; i < 70; i++) {
+            const sx = (i * 137.5) % w;
+            const sy = (i * 79.3) % h;
+            const alpha = 0.25 + 0.65 * Math.abs(Math.sin(wpTick * 2 + i));
+            wpCtx.fillStyle = `rgba(255,255,255,${alpha})`;
+            wpCtx.beginPath();
+            wpCtx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.0), 0, Math.PI * 2);
+            wpCtx.fill();
+          }
+        } else if (id === 'cyberpunk-rain') {
+          for (let i = 0; i < 24; i++) {
+            const x = (i * 97 + wpTick * 18) % w;
+            const y = (i * 63 + Math.sin(wpTick + i) * 30) % h;
+            const r = 18 + (i % 5) * 10;
+            const g = wpCtx.createRadialGradient(x, y, 2, x, y, r);
+            g.addColorStop(0, i % 2 === 0 ? 'rgba(236,72,153,0.28)' : 'rgba(6,182,212,0.28)');
+            g.addColorStop(1, 'transparent');
+            wpCtx.fillStyle = g;
+            wpCtx.beginPath();
+            wpCtx.arc(x, y, r, 0, Math.PI * 2);
+            wpCtx.fill();
+          }
+        } else if (id === 'emerald-mist') {
+          for (let i = 0; i < 35; i++) {
+            const x = (i * 83 + Math.sin(wpTick + i) * 40 + w) % w;
+            const y = (h - ((i * 51 + wpTick * 25) % h));
+            wpCtx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+            wpCtx.beginPath();
+            wpCtx.arc(x, y, 2.2, 0, Math.PI * 2);
+            wpCtx.fill();
+          }
+        }
+
+        runtime.wallpaperRaf = requestAnimationFrame(() => animateWallpaper(id));
+      }
+
+      /* -------------------------------------------------------------------
+         7. 6 LIVE CLOCK STYLES RENDERER (AMBIENT + PERSONALIZE PREVIEW)
+      ------------------------------------------------------------------- */
+      function getFormattedTimeParts() {
+        const now = new Date();
+        let h = now.getHours();
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        if (prefs.clockFormat === '12h') {
+          h = h % 12 || 12;
+        }
+        const hh = String(h).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+        return { hh, mm, ss, ampm, dateStr, rawH: now.getHours(), rawM: now.getMinutes(), rawS: now.getSeconds() };
+      }
+
+      function renderClockHTML(styleId, isPreview = false) {
+        const { hh, mm, ss, ampm, dateStr, rawH, rawM, rawS } = getFormattedTimeParts();
+        const accent = prefs.accentColor;
+        const showSec = prefs.showSeconds;
+        const showDW = prefs.showDateWeather;
+
+        const weatherPill = showDW
+          ? '<div class="mt-3 inline-flex items-center gap-3 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-xs md:text-sm text-slate-200">' +
+              '<span>' + dateStr + '</span>' +
+              '<span class="opacity-40">&bull;</span>' +
+              '<span class="font-semibold text-white">24&deg;C &#9728;</span>' +
+            '</div>'
+          : '';
+
+        if (styleId === 'classic') {
+          const secSpan = showSec ? '<span class="opacity-60 text-[0.55em]">:' + ss + '</span>' : '';
+          const ampmSpan = prefs.clockFormat === '12h'
+            ? '<span class="text-[0.28em] font-medium ml-1" style="color:' + accent + '">' + ampm + '</span>'
+            : '';
+          return (
+            '<div class="text-center">' +
+              '<div class="' + (isPreview ? 'text-5xl' : 'text-7xl md:text-9xl') + ' font-extralight tracking-tight tabular-nums text-white">' +
+                hh + ':' + mm + secSpan + ampmSpan +
+              '</div>' +
+              weatherPill +
+            '</div>'
+          );
+        }
+
+        if (styleId === 'flip') {
+          const sz = isPreview ? 'w-16 h-20 text-4xl' : 'w-24 h-28 md:w-36 md:h-44 text-5xl md:text-8xl';
+          const secFlip = showSec
+            ? '<span class="text-2xl md:text-4xl opacity-50">:</span>' +
+              '<div class="flip-card ' + (isPreview ? 'w-12 h-16 text-2xl' : 'w-20 h-24 md:w-28 md:h-36 text-4xl md:text-6xl') + ' rounded-2xl flex items-center justify-center" style="color:' + accent + '">' + ss + '</div>'
+            : '';
+          return (
+            '<div class="flex flex-col items-center">' +
+              '<div class="flex items-center gap-3 md:gap-4 font-bold tabular-nums">' +
+                '<div class="flip-card ' + sz + ' rounded-2xl flex items-center justify-center text-white">' + hh + '</div>' +
+                '<span class="text-3xl md:text-5xl font-bold opacity-60" style="color:' + accent + '">:</span>' +
+                '<div class="flip-card ' + sz + ' rounded-2xl flex items-center justify-center text-white">' + mm + '</div>' +
+                secFlip +
+              '</div>' +
+              weatherPill +
+            '</div>'
+          );
+        }
+
+        if (styleId === 'analog') {
+          const hDeg = ((rawH % 12) + rawM / 60) * 30;
+          const mDeg = (rawM + rawS / 60) * 6;
+          const sDeg = rawS * 6;
+          const size = isPreview ? 130 : 240;
+          let ticksHtml = '';
+          for (let i = 0; i < 12; i++) {
+            const isMajor = i % 3 === 0;
+            ticksHtml += '<line x1="100" y1="14" x2="100" y2="' + (isMajor ? 26 : 20) + '" stroke="' + (isMajor ? accent : 'rgba(255,255,255,0.45)') + '" stroke-width="' + (isMajor ? 3 : 1.5) + '" stroke-linecap="round" transform="rotate(' + (i * 30) + ' 100 100)"/>';
+          }
+          const secHand = showSec
+            ? '<line x1="100" y1="112" x2="100" y2="24" stroke="' + accent + '" stroke-width="1.8" stroke-linecap="round" transform="rotate(' + sDeg + ' 100 100)"/>'
+            : '';
+          return (
+            '<div class="flex flex-col items-center">' +
+              '<svg width="' + size + '" height="' + size + '" viewBox="0 0 200 200" class="drop-shadow-2xl">' +
+                '<circle cx="100" cy="100" r="94" fill="rgba(15,20,30,0.65)" stroke="rgba(255,255,255,0.18)" stroke-width="2.5"/>' +
+                ticksHtml +
+                '<line x1="100" y1="100" x2="100" y2="52" stroke="#ffffff" stroke-width="5" stroke-linecap="round" transform="rotate(' + hDeg + ' 100 100)"/>' +
+                '<line x1="100" y1="100" x2="100" y2="30" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round" transform="rotate(' + mDeg + ' 100 100)"/>' +
+                secHand +
+                '<circle cx="100" cy="100" r="5" fill="' + accent + '"/>' +
+              '</svg>' +
+              weatherPill +
+            '</div>'
+          );
+        }
+
+        if (styleId === 'stacked') {
+          const secRow = showSec
+            ? '<div class="text-lg md:text-2xl font-mono font-bold text-slate-300 mt-1">' + ss + ' ' + (prefs.clockFormat === '12h' ? ampm : '') + '</div>'
+            : '';
+          return (
+            '<div class="flex flex-col items-center leading-none">' +
+              '<div class="' + (isPreview ? 'text-5xl' : 'text-8xl md:text-[10rem]') + ' font-black tracking-tighter tabular-nums text-white">' + hh + '</div>' +
+              '<div class="' + (isPreview ? 'text-5xl' : 'text-8xl md:text-[10rem]') + ' font-black tracking-tighter tabular-nums -mt-2" style="color:' + accent + '">' + mm + '</div>' +
+              secRow +
+              weatherPill +
+            '</div>'
+          );
+        }
+
+        if (styleId === 'neon') {
+          const secTxt = showSec ? ':' + ss : '';
+          const metaRow = showDW
+            ? '<p class="mt-3 font-mono text-xs md:text-sm uppercase tracking-[0.25em] text-slate-300">' + dateStr + ' &middot; 24&deg;C</p>'
+            : '';
+          return (
+            '<div class="text-center">' +
+              '<div class="font-mono font-extrabold tracking-widest neon-clock-text ' + (isPreview ? 'text-4xl' : 'text-6xl md:text-8xl') + '" style="color:' + accent + '">' +
+                hh + ':' + mm + secTxt +
+              '</div>' +
+              metaRow +
+            '</div>'
+          );
+        }
+
+        // Editorial Frame
+        const edSec = showSec ? '<span class="text-[0.45em] opacity-70">:' + ss + '</span>' : '';
+        const edMeta = showDW
+          ? '<div class="mt-3 pt-2 border-t border-white/15 text-xs md:text-sm uppercase tracking-[0.28em] text-slate-300">' + dateStr + ' &mdash; 24&deg;C Clear</div>'
+          : '';
+        return (
+          '<div class="text-center px-8 py-6 border-y border-white/25">' +
+            '<div class="font-serif italic ' + (isPreview ? 'text-5xl' : 'text-7xl md:text-9xl') + ' font-semibold tracking-tight text-white">' +
+              hh + '<span style="color:' + accent + '">:</span>' + mm + edSec +
+            '</div>' +
+            edMeta +
+          '</div>'
+        );
+      }
+
+      function updateAllClocks() {
+        const { hh, mm, ampm } = getFormattedTimeParts();
+        const topClock = document.getElementById('topbar-clock');
+        if (topClock) {
+          topClock.textContent = prefs.clockFormat === '12h' ? `${hh}:${mm} ${ampm}` : `${hh}:${mm}`;
+        }
+
+        const ambMount = document.getElementById('ambient-clock-mount');
+        if (runtime.activeOverlay === 'ambient' && ambMount) {
+          ambMount.innerHTML = renderClockHTML(prefs.clockStyle, false);
+        }
+
+        const previewMount = document.getElementById('personalize-clock-preview');
+        if (runtime.activeTab === 'personalize' && previewMount) {
+          previewMount.innerHTML = renderClockHTML(prefs.clockStyle, true);
+        }
+      }
+
+      /* -------------------------------------------------------------------
+         8. RENDER MAIN TABS (HOME, APPS, PLAY STORE, PERSONALIZE)
+      ------------------------------------------------------------------- */
+      function renderMainView() {
+        const main = document.getElementById('main-view');
+
+        // Highlight active tab
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === runtime.activeTab;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-slate-950', active);
+          btn.classList.toggle('font-semibold', active);
+          btn.classList.toggle('text-slate-200', !active);
+        });
+
+        if (runtime.activeTab === 'home') renderHomeTab(main);
+        else if (runtime.activeTab === 'apps') renderAppsTab(main);
+        else if (runtime.activeTab === 'playstore') renderPlayStoreTab(main);
+        else if (runtime.activeTab === 'personalize') renderPersonalizeTab(main);
+
+        bindMainInteractions();
+      }
+
+      function renderHomeTab(main) {
+        const installed = prefs.installedApps.map(id => APP_CATALOG.find(a => a.id === id)).filter(Boolean);
+        const nowParts = getFormattedTimeParts();
+
+        const appsHtml = installed.map(app => (
+          '<button data-nav-row="2" data-action="open-app-quick" data-app-id="' + app.id + '" class="tv-focusable flex-shrink-0 w-32 sm:w-36 flex flex-col items-center gap-2.5 group">' +
+            '<div class="w-24 h-24 sm:w-28 sm:h-28 rounded-[1.75rem] bg-gradient-to-br ' + app.bg + ' border border-white/15 flex items-center justify-center shadow-xl">' +
+              app.icon +
+            '</div>' +
+            '<span class="text-xs sm:text-sm font-semibold text-slate-200 truncate w-full text-center">' + app.name + '</span>' +
+          '</button>'
+        )).join('');
+
+        const trending = [
+          { title: 'Interstellar Drift', meta: '4K HDR &bull; Sci-Fi', grad: 'from-sky-600 via-indigo-800 to-slate-950' },
+          { title: 'Neon Protocol', meta: 'S2 E4 &bull; Cyberpunk', grad: 'from-fuchsia-600 via-purple-900 to-slate-950' },
+          { title: 'Wild Earth UHD', meta: 'Live Documentary', grad: 'from-emerald-600 via-teal-900 to-slate-950' },
+          { title: 'Apex Velocity', meta: '4K 60fps &bull; Action', grad: 'from-orange-500 via-rose-800 to-slate-950' }
+        ];
+
+        const trendingHtml = trending.map(item => (
+          '<button data-nav-row="3" data-action="play-demo" data-demo-title="' + escapeAttr(item.title) + '" class="tv-focusable h-40 rounded-2xl bg-gradient-to-br ' + item.grad + ' p-5 flex flex-col justify-end text-left border border-white/10 shadow-xl">' +
+            '<span class="text-base font-bold text-white">' + item.title + '</span>' +
+            '<span class="text-xs text-slate-200/80">' + item.meta + '</span>' +
+          '</button>'
+        )).join('');
+
+        main.innerHTML = `
+          <section class="relative rounded-3xl overflow-hidden glass-panel border border-white/15 p-7 md:p-11 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 min-h-[300px]">
+            <div class="max-w-xl space-y-3.5">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold" style="color: var(--accent-color)">
+                <span>Android TV 14</span> &bull; <span>Google TV</span>
+              </div>
+              <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-white leading-tight">
+                Your Entertainment, Beautifully Organized
+              </h1>
+              <p class="text-sm md:text-base text-slate-300">
+                Download apps from Google Play Store, customize your home screen wallpaper, or launch Ambient Mode with 6 live clock styles.
+              </p>
+              <div class="flex flex-wrap gap-3 pt-2">
+                <button data-nav-row="1" data-action="go-playstore" class="tv-focusable px-6 py-3 rounded-full bg-white text-slate-950 font-bold text-sm flex items-center gap-2 shadow-xl">
+                  <span>Open Play Store</span>
+                </button>
+                <button data-nav-row="1" data-action="go-personalize" class="tv-focusable px-6 py-3 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold text-sm border border-white/15">
+                  Customize Wallpaper &amp; Clock
+                </button>
+                <button data-nav-row="1" data-action="open-ambient" class="tv-focusable px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 font-semibold text-sm border border-white/10">
+                  Start Screensaver
+                </button>
+              </div>
+            </div>
+
+            <div class="hidden lg:block p-6 rounded-3xl bg-black/35 backdrop-blur-md border border-white/10 min-w-[220px] text-center">
+              <div class="text-4xl font-light tabular-nums text-white">${nowParts.hh}:${nowParts.mm}</div>
+              <div class="text-xs text-slate-300 mt-1">${nowParts.dateStr}</div>
+              <div class="text-xs font-semibold mt-2" style="color: var(--accent-color)">24&deg;C &bull; Clear Sky</div>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg md:text-xl font-bold text-white">Your Apps</h2>
+              <span class="text-xs text-slate-400">${installed.length} installed</span>
+            </div>
+            <div class="flex items-center gap-4 overflow-x-auto no-scrollbar py-3 px-1">
+              ${appsHtml}
+              <button data-nav-row="2" data-action="go-playstore" class="tv-focusable flex-shrink-0 w-32 sm:w-36 flex flex-col items-center gap-2.5">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-[1.75rem] bg-white/10 border border-dashed border-white/30 flex items-center justify-center text-3xl text-slate-300">
+                  +
+                </div>
+                <span class="text-xs sm:text-sm font-semibold text-slate-300">Get More Apps</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="space-y-4">
+            <h2 class="text-lg md:text-xl font-bold text-white">Trending on Google TV</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              ${trendingHtml}
+            </div>
+          </section>
+        `;
+      }
+
+      function renderAppsTab(main) {
+        const installed = prefs.installedApps.map(id => APP_CATALOG.find(a => a.id === id)).filter(Boolean);
+        const gridHtml = installed.map(app => (
+          '<button data-nav-row="2" data-action="open-app-modal" data-app-id="' + app.id + '" class="tv-focusable glass-panel rounded-3xl p-5 flex flex-col items-center gap-3 border border-white/10">' +
+            '<div class="w-20 h-20 rounded-2xl bg-gradient-to-br ' + app.bg + ' flex items-center justify-center shadow-lg">' +
+              app.icon +
+            '</div>' +
+            '<div class="text-center">' +
+              '<p class="text-sm font-bold text-white truncate max-w-[120px]">' + app.name + '</p>' +
+              '<p class="text-[11px] text-slate-400">' + app.sizeMB + ' MB</p>' +
+            '</div>' +
+          '</button>'
+        )).join('');
+
+        main.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl md:text-3xl font-extrabold text-white">Installed Apps</h1>
+              <p class="text-sm text-slate-400">Select an app to launch or manage storage</p>
+            </div>
+            <button data-nav-row="1" data-action="go-playstore" class="tv-focusable px-5 py-2.5 rounded-full bg-white text-slate-950 font-bold text-sm">
+              + Download from Play Store
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+            ${gridHtml}
+          </div>
+        `;
+      }
+
+      function renderPlayStoreTab(main) {
+        const cats = ['Featured', 'Entertainment', 'Music', 'Games', 'Tools', 'Installed'];
+        const q = runtime.playSearch.trim().toLowerCase();
+
+        const filtered = APP_CATALOG.filter(app => {
+          const matchSearch = !q || app.name.toLowerCase().includes(q) || app.category.toLowerCase().includes(q);
+          if (!matchSearch) return false;
+          if (runtime.playCategory === 'Featured') return true;
+          if (runtime.playCategory === 'Installed') return prefs.installedApps.includes(app.id);
+          return app.category === runtime.playCategory;
+        });
+
+        const catBtnsHtml = cats.map(c => {
+          const cls = runtime.playCategory === c
+            ? 'bg-white text-slate-950'
+            : 'bg-white/10 text-slate-200 hover:bg-white/20';
+          return '<button data-nav-row="1" data-play-cat="' + c + '" class="tv-focusable px-4 py-2 rounded-full text-xs md:text-sm font-semibold ' + cls + '">' + c + '</button>';
+        }).join('');
+
+        const appsGridHtml = filtered.map(app => {
+          const isInst = prefs.installedApps.includes(app.id);
+          const badgeCls = isInst ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-300';
+          const badgeText = isInst ? '&#10003; Installed' : ('Get &bull; ' + app.sizeMB + ' MB');
+          return (
+            '<button data-nav-row="2" data-action="open-app-modal" data-app-id="' + app.id + '" class="tv-focusable glass-panel rounded-3xl p-5 flex items-center gap-4 text-left border border-white/10">' +
+              '<div class="w-16 h-16 rounded-2xl bg-gradient-to-br ' + app.bg + ' flex-shrink-0 flex items-center justify-center shadow-lg">' +
+                app.icon +
+              '</div>' +
+              '<div class="min-w-0 flex-1">' +
+                '<p class="text-base font-bold text-white truncate">' + app.name + '</p>' +
+                '<p class="text-xs text-slate-400">' + app.category + ' &bull; &#9733; ' + app.rating + '</p>' +
+                '<div class="mt-2 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + badgeCls + '">' +
+                  badgeText +
+                '</div>' +
+              '</div>' +
+            '</button>'
+          );
+        }).join('');
+
+        main.innerHTML = `
+          <div class="glass-panel rounded-3xl p-6 md:p-8 border border-white/15 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center">
+                  <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none">
+                    <path d="M3 2.5v19l10.5-9.5L3 2.5z" fill="#4285F4"/>
+                    <path d="M13.5 12L3 2.5l14.2 7.2L13.5 12z" fill="#34A853"/>
+                    <path d="M13.5 12l3.7 2.3L3 21.5 13.5 12z" fill="#EA4335"/>
+                    <path d="M17.2 9.7L21 11.6c.6.3.6 1.1 0 1.4l-3.8 1.9L13.5 12l3.7-2.3z" fill="#FBBC05"/>
+                  </svg>
+                </div>
+                <div>
+                  <h1 class="text-2xl md:text-3xl font-extrabold text-white">Google Play Store</h1>
+                  <p class="text-xs md:text-sm text-slate-400">Apps &amp; Games optimized for Android TV</p>
+                </div>
+              </div>
+
+              <input id="playstore-search" type="text" value="${escapeAttr(runtime.playSearch)}" placeholder="Search Play Store..." class="w-full sm:w-72 px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+            </div>
+
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+              ${catBtnsHtml}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            ${appsGridHtml}
+          </div>
+        `;
+      }
+
+      function renderPersonalizeTab(main) {
+        const wpGridHtml = WALLPAPERS.map(wp => {
+          const borderCls = prefs.wallpaper === wp.id ? 'border-white' : 'border-white/10';
+          return (
+            '<button data-nav-row="3" data-set-wp="' + wp.id + '" class="tv-focusable rounded-2xl overflow-hidden border-2 text-left ' + borderCls + '">' +
+              '<div class="h-24 w-full" style="background: ' + wp.preview + '"></div>' +
+              '<div class="p-3 bg-black/55">' +
+                '<p class="text-xs font-bold text-white truncate">' + wp.name + '</p>' +
+                '<p class="text-[10px] text-slate-400 truncate">' + wp.desc + '</p>' +
+              '</div>' +
+            '</button>'
+          );
+        }).join('');
+
+        const ssGridHtml = SCREENSAVERS.map(sc => {
+          const cls = prefs.screensaver === sc.id ? 'bg-white/15 border-white' : 'bg-white/5 border-white/10';
+          return (
+            '<button data-nav-row="4" data-set-ss="' + sc.id + '" class="tv-focusable p-4 rounded-2xl text-left border ' + cls + '">' +
+              '<p class="text-sm font-bold text-white">' + sc.name + '</p>' +
+              '<p class="text-xs text-slate-400 mt-1">' + sc.desc + '</p>' +
+            '</button>'
+          );
+        }).join('');
+
+        const accentBtnsHtml = ACCENT_COLORS.map(c => {
+          const cls = prefs.accentColor === c.hex ? 'border-white scale-110' : 'border-transparent';
+          return '<button data-set-accent="' + c.hex + '" title="' + c.name + '" class="w-8 h-8 rounded-full border-2 ' + cls + '" style="background:' + c.hex + '"></button>';
+        }).join('');
+
+        const clockCardsHtml = CLOCK_STYLES.map(cs => {
+          const cls = prefs.clockStyle === cs.id ? 'bg-white/15 border-white' : 'bg-white/5 border-white/10';
+          return (
+            '<button data-nav-row="5" data-set-clock="' + cs.id + '" class="tv-focusable p-4 rounded-2xl text-left border ' + cls + '">' +
+              '<p class="text-sm font-bold text-white">' + cs.name + '</p>' +
+              '<p class="text-xs text-slate-400 mt-1">' + cs.desc + '</p>' +
+            '</button>'
+          );
+        }).join('');
+
+        const dimPct = Math.round(prefs.wallpaperDim * 100);
+        const clockPreviewHtml = renderClockHTML(prefs.clockStyle, true);
+
+        main.innerHTML = `
+          <div class="space-y-9">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-white">Personalize Android TV</h1>
+                <p class="text-sm text-slate-400">Customize Home Wallpaper, Ambient Screensaver, and Clock Style</p>
+              </div>
+              <button data-nav-row="1" data-action="open-ambient" class="tv-focusable px-6 py-2.5 rounded-full bg-white text-slate-950 font-bold text-sm shadow-lg">
+                Preview Ambient Mode
+              </button>
+            </div>
+
+            <section class="glass-panel rounded-3xl p-6 md:p-7 border border-white/15 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg md:text-xl font-bold text-white">Home Screen Wallpaper Studio</h2>
+                  <p class="text-xs text-slate-400">8 dynamic themes or upload your own image</p>
+                </div>
+                <button id="btn-upload-wallpaper" data-nav-row="2" class="tv-focusable px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold text-white border border-white/15">
+                  + Upload Custom Wallpaper
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                ${wpGridHtml}
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                <div class="space-y-1.5">
+                  <div class="flex justify-between text-xs font-semibold text-slate-300">
+                    <span>Wallpaper Blur</span>
+                    <span id="wp-blur-val">${prefs.wallpaperBlur}px</span>
+                  </div>
+                  <input id="wp-blur-slider" type="range" min="0" max="20" value="${prefs.wallpaperBlur}" class="w-full accent-sky-400 cursor-pointer" />
+                </div>
+                <div class="space-y-1.5">
+                  <div class="flex justify-between text-xs font-semibold text-slate-300">
+                    <span>Wallpaper Dimming</span>
+                    <span id="wp-dim-val">${dimPct}%</span>
+                  </div>
+                  <input id="wp-dim-slider" type="range" min="10" max="85" value="${dimPct}" class="w-full accent-sky-400 cursor-pointer" />
+                </div>
+              </div>
+            </section>
+
+            <section class="glass-panel rounded-3xl p-6 md:p-7 border border-white/15 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg md:text-xl font-bold text-white">Ambient Mode Screensaver</h2>
+                  <p class="text-xs text-slate-400">Choose from 6 animated screensaver designs</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="text-slate-400 font-semibold">Auto-Idle:</span>
+                  <select id="idle-timer-select" class="bg-white/10 text-white rounded-xl px-3 py-1.5 border border-white/15">
+                    <option value="0" class="bg-slate-900" ${prefs.idleTimerSec === 0 ? 'selected' : ''}>Off</option>
+                    <option value="30" class="bg-slate-900" ${prefs.idleTimerSec === 30 ? 'selected' : ''}>30 seconds</option>
+                    <option value="60" class="bg-slate-900" ${prefs.idleTimerSec === 60 ? 'selected' : ''}>1 minute</option>
+                    <option value="300" class="bg-slate-900" ${prefs.idleTimerSec === 300 ? 'selected' : ''}>5 minutes</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${ssGridHtml}
+              </div>
+            </section>
+
+            <section class="glass-panel rounded-3xl p-6 md:p-7 border border-white/15 space-y-6">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 class="text-lg md:text-xl font-bold text-white">Clock Style Studio</h2>
+                  <p class="text-xs text-slate-400">Live preview updates Ambient Mode &amp; Home accents</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="clk-format-btn" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">${prefs.clockFormat.toUpperCase()}</button>
+                  <button id="clk-sec-btn" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Seconds: ${prefs.showSeconds ? 'ON' : 'OFF'}</button>
+                  <button id="clk-dw-btn" class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">Date/Weather: ${prefs.showDateWeather ? 'ON' : 'OFF'}</button>
+                </div>
+              </div>
+
+              <div class="rounded-3xl bg-black/60 border border-white/10 p-8 flex items-center justify-center min-h-[210px]">
+                <div id="personalize-clock-preview">${clockPreviewHtml}</div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Accent Color:</span>
+                ${accentBtnsHtml}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${clockCardsHtml}
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      /* -------------------------------------------------------------------
+         9. APP DETAILS MODAL & ANIMATED PLAY STORE DOWNLOAD
+      ------------------------------------------------------------------- */
+      function openAppModal(appId) {
+        const app = APP_CATALOG.find(a => a.id === appId);
+        if (!app) return;
+        playSound('select');
+        runtime.activeOverlay = 'modal';
+
+        const isInst = prefs.installedApps.includes(app.id);
+        const modal = document.getElementById('app-modal-card');
+
+        let actionsHtml = '';
+        if (isInst) {
+          actionsHtml = '<button id="modal-open-btn" class="px-7 py-3 rounded-full bg-white text-slate-950 font-bold text-sm">Open App</button>';
+          if (!app.system) {
+            actionsHtml += '<button id="modal-uninstall-btn" class="px-6 py-3 rounded-full bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-semibold text-sm">Uninstall</button>';
+          } else {
+            actionsHtml += '<span class="text-xs text-slate-400">System App</span>';
+          }
+        } else {
+          actionsHtml = '<button id="modal-install-btn" class="px-8 py-3 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm">Install (' + app.sizeMB + ' MB)</button>';
+        }
+
+        modal.innerHTML = `
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-20 h-20 rounded-2xl bg-gradient-to-br ${app.bg} flex items-center justify-center shadow-xl flex-shrink-0">
+                ${app.icon}
+              </div>
+              <div>
+                <h2 class="text-2xl font-extrabold text-white">${app.name}</h2>
+                <p class="text-xs text-slate-400 mt-1">${app.category} &bull; &#9733; ${app.rating} &bull; ${app.sizeMB} MB</p>
+              </div>
+            </div>
+            <button id="modal-close-btn" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold">&times;</button>
+          </div>
+
+          <p class="text-sm text-slate-300 leading-relaxed">${app.desc}</p>
+
+          <div id="install-progress-wrap" class="hidden space-y-2">
+            <div class="flex justify-between text-xs font-semibold">
+              <span id="install-status-text" class="text-sky-400">Downloading...</span>
+              <span id="install-pct-text" class="text-white">0%</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+              <div id="install-progress-bar" class="h-full bg-sky-400 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="modal-actions" class="flex flex-wrap items-center gap-3 pt-2">
+            ${actionsHtml}
+          </div>
+        `;
+
+        const backdrop = document.getElementById('app-modal-backdrop');
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+
+        document.getElementById('modal-close-btn').addEventListener('click', closeAppModal);
+
+        const openBtn = document.getElementById('modal-open-btn');
+        if (openBtn) {
+          openBtn.addEventListener('click', () => {
+            closeAppModal();
+            launchAppRuntime(app);
+          });
+        }
+
+        const uninstBtn = document.getElementById('modal-uninstall-btn');
+        if (uninstBtn) {
+          uninstBtn.addEventListener('click', () => {
+            playSound('back');
+            prefs.installedApps = prefs.installedApps.filter(id => id !== app.id);
+            savePrefs();
+            updateStorageUI();
+            showToast('Uninstalled ' + app.name);
+            closeAppModal();
+            renderMainView();
+          });
+        }
+
+        const instBtn = document.getElementById('modal-install-btn');
+        if (instBtn) {
+          instBtn.addEventListener('click', () => {
+            playSound('select');
+            instBtn.disabled = true;
+            instBtn.classList.add('opacity-50');
+            const wrap = document.getElementById('install-progress-wrap');
+            const bar = document.getElementById('install-progress-bar');
+            const status = document.getElementById('install-status-text');
+            const pctTxt = document.getElementById('install-pct-text');
+            wrap.classList.remove('hidden');
+
+            let pct = 0;
+            const timer = setInterval(() => {
+              pct += Math.floor(Math.random() * 14) + 8;
+              if (pct >= 100) {
+                pct = 100;
+                clearInterval(timer);
+                bar.style.width = '100%';
+                pctTxt.textContent = '100%';
+                status.textContent = 'Installing...';
+                setTimeout(() => {
+                  if (!prefs.installedApps.includes(app.id)) {
+                    prefs.installedApps.push(app.id);
+                    savePrefs();
+                    updateStorageUI();
+                  }
+                  showToast(app.name + ' installed!');
+                  renderMainView();
+                  openAppModal(app.id);
+                }, 450);
+              } else {
+                bar.style.width = pct + '%';
+                pctTxt.textContent = pct + '%';
+              }
+            }, 130);
+          });
+        }
+      }
+
+      function closeAppModal() {
+        runtime.activeOverlay = null;
+        const backdrop = document.getElementById('app-modal-backdrop');
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+      }
+
+      document.getElementById('app-modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'app-modal-backdrop') closeAppModal();
+      });
+
+      /* -------------------------------------------------------------------
+         10. SIMULATED TV APP RUNTIME OVERLAY
+      ------------------------------------------------------------------- */
+      const runtimeOverlay = document.getElementById('app-runtime-overlay');
+      const runtimeCanvas = document.getElementById('runtime-canvas');
+      const runtimeCtx = runtimeCanvas.getContext('2d');
+      let rtTick = 0;
+
+      const TV_PACKAGE_MAP = {
+        youtube: ['com.google.android.youtube.tv', 'com.google.android.youtube'],
+        netflix: ['com.netflix.ninja', 'com.netflix.mediaclient'],
+        prime: ['com.amazon.amazonvideo.livingroom', 'com.amazon.avod.thirdpartyclient'],
+        disney: ['in.startv.hotstar', 'com.disney.disneyplus'],
+        crunchyroll: ['com.crunchyroll.crunchyroid'],
+        twitch: ['tv.twitch.android.app'],
+        spotify: ['com.spotify.tv.android', 'com.spotify.music'],
+        vlc: ['org.videolan.vlc'],
+        plex: ['com.plexapp.android'],
+        kodi: ['org.xbmc.kodi'],
+        mxplayer: ['com.mxtech.videoplayer.ad', 'com.mxtech.videoplayer.pro'],
+        steamlink: ['com.valvesoftware.steamlink'],
+        retroarch: ['com.retroarch'],
+        asphalt9: ['com.gameloft.android.ANMP.GloftA9HM'],
+        sendfiles: ['com.yablio.sendfilestotv'],
+        filemanager: ['com.alphainventor.filemanager'],
+        smarttube: ['com.teamsmart.videomanager.tv', 'com.liskovsoft.smarttubetv.beta'],
+        speedtest: ['org.zwanoo.android.speedtest'],
+        playstore: ['com.android.vending']
+      };
+
+      function tryOpenRealTVApp(appId) {
+        if (!window.AndroidTV || !appId || !TV_PACKAGE_MAP[appId]) return false;
+        const pkgs = TV_PACKAGE_MAP[appId];
+        for (let i = 0; i < pkgs.length; i++) {
+          try {
+            if (window.AndroidTV.openApp(pkgs[i])) return true;
+          } catch (e) {}
+        }
+        return false;
+      }
+
+      function launchAppRuntime(appOrDemo) {
+        if (appOrDemo.id === 'playstore') {
+          if (window.AndroidTV) {
+            try { window.AndroidTV.openPlayStore(); return; } catch (e) {}
+          }
+          runtime.activeTab = 'playstore';
+          renderMainView();
+          return;
+        }
+        if (appOrDemo.id === 'settings') {
+          openSettings();
+          return;
+        }
+        if (appOrDemo.id && tryOpenRealTVApp(appOrDemo.id)) {
+          return;
+        }
+
+        playSound('select');
+        runtime.activeOverlay = 'runtime';
+        document.getElementById('runtime-title').textContent = appOrDemo.name || appOrDemo.title;
+        document.getElementById('runtime-subtitle').textContent = appOrDemo.desc || '4K HDR Streaming - Dolby Atmos';
+
+        const center = document.getElementById('runtime-center');
+        const bgCls = appOrDemo.bg || 'from-sky-500 to-indigo-700';
+        const iconHtml = appOrDemo.icon || '<span class="text-3xl">&#9654;</span>';
+        const displayTitle = appOrDemo.name || appOrDemo.title;
+        center.innerHTML =
+          '<div class="w-24 h-24 rounded-3xl bg-gradient-to-br ' + bgCls + ' flex items-center justify-center shadow-2xl mb-5">' +
+            iconHtml +
+          '</div>' +
+          '<h3 class="text-2xl md:text-4xl font-extrabold text-white">' + displayTitle + '</h3>' +
+          '<p class="text-sm text-slate-300 mt-2 max-w-md">Running in Android TV 4K HDR Fullscreen Mode</p>';
+
+        runtimeOverlay.classList.remove('hidden');
+        runtimeOverlay.classList.add('flex');
+        runtimeCanvas.width = window.innerWidth;
+        runtimeCanvas.height = window.innerHeight;
+        animateRuntime(appOrDemo.accent || '#38bdf8');
+      }
+
+      function animateRuntime(accent) {
+        if (runtime.activeOverlay !== 'runtime') return;
+        const w = runtimeCanvas.width;
+        const h = runtimeCanvas.height;
+        rtTick += 0.015;
+        runtimeCtx.fillStyle = '#05070c';
+        runtimeCtx.fillRect(0, 0, w, h);
+
+        const g = runtimeCtx.createRadialGradient(
+          w * (0.5 + 0.2 * Math.sin(rtTick)),
+          h * (0.5 + 0.15 * Math.cos(rtTick * 0.8)),
+          40, w * 0.5, h * 0.5, w * 0.65
+        );
+        g.addColorStop(0, accent + '55');
+        g.addColorStop(1, 'transparent');
+        runtimeCtx.fillStyle = g;
+        runtimeCtx.fillRect(0, 0, w, h);
+
+        runtime.runtimeRaf = requestAnimationFrame(() => animateRuntime(accent));
+      }
+
+      function closeAppRuntime() {
+        playSound('back');
+        runtime.activeOverlay = null;
+        cancelAnimationFrame(runtime.runtimeRaf);
+        runtimeOverlay.classList.add('hidden');
+        runtimeOverlay.classList.remove('flex');
+      }
+
+      document.getElementById('runtime-exit-btn').addEventListener('click', closeAppRuntime);
+
+      /* -------------------------------------------------------------------
+         11. AMBIENT MODE (6 ANIMATED SCREENSAVER DESIGNS + QUICK DOCK)
+      ------------------------------------------------------------------- */
+      const ambientOverlay = document.getElementById('ambient-overlay');
+      const ambientCanvas = document.getElementById('ambient-canvas');
+      const ambientCtx = ambientCanvas.getContext('2d');
+      const ambientArtBg = document.getElementById('ambient-art-bg');
+      const ambientArtMeta = document.getElementById('ambient-art-meta');
+      const ambientDock = document.getElementById('ambient-dock');
+      const ambientClockWrap = document.getElementById('ambient-clock-wrapper');
+
+      const GALLERY_SLIDES = [
+        { title: 'Solstice Ridge', author: 'Alpine Curated Collection', bg: 'linear-gradient(135deg, #0f172a 0%, #312e81 45%, #f43f5e 100%)' },
+        { title: 'Pacific Twilight', author: 'Coastal Fine Art', bg: 'linear-gradient(135deg, #042f2e 0%, #0e7490 50%, #38bdf8 100%)' },
+        { title: 'Amber Canyon', author: 'Desert Horizon Series', bg: 'linear-gradient(135deg, #451a03 0%, #b45309 50%, #fbbf24 100%)' },
+        { title: 'Kyoto Mist', author: 'Minimalist Landscapes', bg: 'linear-gradient(135deg, #1e1b4b 0%, #4c1d95 55%, #c084fc 100%)' }
+      ];
+
+      let ambTick = 0;
+      let galleryIdx = 0;
+      const stars = Array.from({ length: 140 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }));
+      const raindrops = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), l: 12 + Math.random() * 18, v: 0.008 + Math.random() * 0.01 }));
+      const fireflies = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), phase: Math.random() * 6.28 }));
+
+      function startAmbientDesign() {
+        cancelAnimationFrame(runtime.ambientRaf);
+        clearInterval(runtime.galleryTimer);
+        clearInterval(runtime.oledShiftTimer);
+        ambientClockWrap.style.transform = 'translate(0, 0)';
+        ambientArtBg.classList.add('hidden');
+        ambientArtMeta.classList.add('hidden');
+        ambientCanvas.classList.remove('hidden');
+
+        const design = prefs.screensaver;
+        document.getElementById('dock-screensaver-select').value = design;
+        document.getElementById('dock-clock-select').value = prefs.clockStyle;
+        document.getElementById('dock-weather-toggle').textContent = `Weather: ${prefs.showDateWeather ? 'ON' : 'OFF'}`;
+
+        if (design === 'gallery') {
+          ambientCanvas.classList.add('hidden');
+          ambientArtBg.classList.remove('hidden');
+          ambientArtMeta.classList.remove('hidden');
+          const applySlide = () => {
+            const s = GALLERY_SLIDES[galleryIdx % GALLERY_SLIDES.length];
+            ambientArtBg.innerHTML = `<div class="w-full h-full ken-burns" style="background:${s.bg}"></div>`;
+            document.getElementById('ambient-art-title').textContent = s.title;
+            document.getElementById('ambient-art-author').textContent = s.author;
+            galleryIdx++;
+          };
+          applySlide();
+          runtime.galleryTimer = setInterval(applySlide, 8000);
+          return;
+        }
+
+        if (design === 'oled') {
+          ambientCanvas.classList.add('hidden');
+          runtime.oledShiftTimer = setInterval(() => {
+            const dx = (Math.random() - 0.5) * 120;
+            const dy = (Math.random() - 0.5) * 80;
+            ambientClockWrap.style.transform = `translate(${dx}px, ${dy}px)`;
+          }, 7000);
+          return;
+        }
+
+        ambientCanvas.width = window.innerWidth;
+        ambientCanvas.height = window.innerHeight;
+        animateAmbientCanvas(design);
+      }
+
+      function animateAmbientCanvas(design) {
+        if (runtime.activeOverlay !== 'ambient') return;
+        const w = ambientCanvas.width;
+        const h = ambientCanvas.height;
+        ambTick += 0.012;
+
+        ambientCtx.fillStyle = '#03050a';
+        ambientCtx.fillRect(0, 0, w, h);
+
+        if (design === 'aurora') {
+          for (let i = 0; i < 3; i++) {
+            const cx = w * (0.25 + 0.25 * i + 0.15 * Math.sin(ambTick + i * 2));
+            const cy = h * (0.35 + 0.15 * Math.cos(ambTick * 0.7 + i));
+            const g = ambientCtx.createRadialGradient(cx, cy, 20, cx, cy, w * 0.5);
+            g.addColorStop(0, i === 0 ? 'rgba(16,185,129,0.32)' : i === 1 ? 'rgba(56,189,248,0.28)' : 'rgba(139,92,246,0.26)');
+            g.addColorStop(1, 'transparent');
+            ambientCtx.fillStyle = g;
+            ambientCtx.fillRect(0, 0, w, h);
+          }
+        } else if (design === 'starfield') {
+          ambientCtx.fillStyle = '#ffffff';
+          stars.forEach(s => {
+            s.z -= 0.004;
+            if (s.z <= 0.02) { s.z = 1; s.x = Math.random() * 2 - 1; s.y = Math.random() * 2 - 1; }
+            const sx = (s.x / s.z) * (w * 0.45) + w / 2;
+            const sy = (s.y / s.z) * (h * 0.45) + h / 2;
+            const r = (1 - s.z) * 2.5;
+            if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) {
+              ambientCtx.globalAlpha = 1 - s.z;
+              ambientCtx.beginPath();
+              ambientCtx.arc(sx, sy, r, 0, Math.PI * 2);
+              ambientCtx.fill();
+            }
+          });
+          ambientCtx.globalAlpha = 1;
+        } else if (design === 'synthgrid') {
+          const horizon = h * 0.56;
+          const sky = ambientCtx.createLinearGradient(0, 0, 0, horizon);
+          sky.addColorStop(0, '#090418');
+          sky.addColorStop(1, '#4c0519');
+          ambientCtx.fillStyle = sky;
+          ambientCtx.fillRect(0, 0, w, horizon);
+
+          ambientCtx.strokeStyle = 'rgba(236, 72, 153, 0.45)';
+          ambientCtx.lineWidth = 1.2;
+          for (let i = -12; i <= 12; i++) {
+            ambientCtx.beginPath();
+            ambientCtx.moveTo(w / 2 + i * 35, horizon);
+            ambientCtx.lineTo(w / 2 + i * 210, h);
+            ambientCtx.stroke();
+          }
+          for (let j = 0; j < 10; j++) {
+            const p = ((j / 10) + (ambTick * 0.25) % 0.1);
+            const y = horizon + Math.pow(p, 1.8) * (h - horizon);
+            ambientCtx.beginPath();
+            ambientCtx.moveTo(0, y);
+            ambientCtx.lineTo(w, y);
+            ambientCtx.stroke();
+          }
+        } else if (design === 'rain') {
+          ambientCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+          ambientCtx.lineWidth = 1.2;
+          raindrops.forEach(d => {
+            d.y += d.v;
+            if (d.y > 1) { d.y = 0; d.x = Math.random(); }
+            ambientCtx.beginPath();
+            ambientCtx.moveTo(d.x * w, d.y * h);
+            ambientCtx.lineTo(d.x * w - 2, d.y * h + d.l);
+            ambientCtx.stroke();
+          });
+          fireflies.forEach(f => {
+            f.phase += 0.03;
+            const fx = (f.x * w + Math.sin(f.phase) * 35 + w) % w;
+            const fy = (f.y * h + Math.cos(f.phase * 0.8) * 25 + h) % h;
+            const alpha = 0.25 + 0.75 * Math.abs(Math.sin(f.phase));
+            ambientCtx.fillStyle = `rgba(250, 204, 21, ${alpha})`;
+            ambientCtx.beginPath();
+            ambientCtx.arc(fx, fy, 2.8, 0, Math.PI * 2);
+            ambientCtx.fill();
+          });
+        }
+
+        runtime.ambientRaf = requestAnimationFrame(() => animateAmbientCanvas(design));
+      }
+
+      function openAmbientMode() {
+        closeSettings();
+        runtime.activeOverlay = 'ambient';
+        ambientOverlay.classList.remove('hidden');
+        ambientOverlay.classList.add('flex');
+        updateAllClocks();
+        startAmbientDesign();
+      }
+
+      function closeAmbientMode() {
+        if (runtime.activeOverlay !== 'ambient') return;
+        runtime.activeOverlay = null;
+        cancelAnimationFrame(runtime.ambientRaf);
+        clearInterval(runtime.galleryTimer);
+        clearInterval(runtime.oledShiftTimer);
+        ambientOverlay.classList.add('hidden');
+        ambientOverlay.classList.remove('flex');
+        playSound('select');
+      }
+
+      function showAmbientDock() {
+        ambientDock.classList.remove('opacity-0', 'translate-y-6', 'pointer-events-none');
+        clearTimeout(runtime.dockTimer);
+        runtime.dockTimer = setTimeout(() => {
+          ambientDock.classList.add('opacity-0', 'translate-y-6', 'pointer-events-none');
+        }, 4500);
+      }
+
+      ambientOverlay.addEventListener('mousemove', showAmbientDock);
+      document.getElementById('dock-exit-btn').addEventListener('click', closeAmbientMode);
+      document.getElementById('dock-screensaver-select').addEventListener('change', (e) => {
+        prefs.screensaver = e.target.value;
+        savePrefs();
+        startAmbientDesign();
+      });
+      document.getElementById('dock-clock-select').addEventListener('change', (e) => {
+        prefs.clockStyle = e.target.value;
+        savePrefs();
+        updateAllClocks();
+      });
+      document.getElementById('dock-weather-toggle').addEventListener('click', (e) => {
+        prefs.showDateWeather = !prefs.showDateWeather;
+        savePrefs();
+        e.currentTarget.textContent = `Weather: ${prefs.showDateWeather ? 'ON' : 'OFF'}`;
+        updateAllClocks();
+      });
+
+      /* -------------------------------------------------------------------
+         12. QUICK SETTINGS, SEARCH & AUTO-IDLE TIMER
+      ------------------------------------------------------------------- */
+      const picFilters = {
+        Standard: 'none',
+        Vivid: 'saturate(1.32) contrast(1.08)',
+        Cinema: 'sepia(0.12) contrast(1.05) brightness(0.95)',
+        'OLED Dark': 'contrast(1.15) brightness(0.88)'
+      };
+
+      function syncSettingsUI() {
+        document.documentElement.style.setProperty('--tv-filter', picFilters[prefs.pictureMode] || 'none');
+        document.querySelectorAll('.pic-btn').forEach(b => {
+          const active = b.dataset.pic === prefs.pictureMode;
+          b.className = `pic-btn py-2 rounded-xl text-xs font-semibold ${active ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-200'}`;
+        });
+        document.querySelectorAll('.snd-btn').forEach(b => {
+          const active = b.dataset.snd === prefs.soundMode;
+          b.className = `snd-btn py-2 rounded-xl text-xs font-semibold ${active ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-200'}`;
+        });
+        document.getElementById('qs-vol-slider').value = prefs.volume;
+        document.getElementById('qs-vol-label').textContent = `${prefs.volume}%`;
+        document.getElementById('remote-vol-label').textContent = prefs.muted ? 'MUTED' : `VOL ${prefs.volume}%`;
+
+        const sndToggle = document.getElementById('qs-sound-toggle');
+        sndToggle.textContent = prefs.uiSounds ? 'ON' : 'OFF';
+        sndToggle.className = `px-4 py-1.5 rounded-full text-xs font-bold ${prefs.uiSounds ? 'bg-sky-400 text-slate-950' : 'bg-white/15 text-slate-300'}`;
+        updateStorageUI();
+      }
+
+      function openSettings() {
+        playSound('select');
+        runtime.activeOverlay = 'settings';
+        syncSettingsUI();
+        const el = document.getElementById('settings-backdrop');
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeSettings() {
+        if (runtime.activeOverlay === 'settings') runtime.activeOverlay = null;
+        const el = document.getElementById('settings-backdrop');
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      document.getElementById('settings-close-btn').addEventListener('click', () => { playSound('back'); closeSettings(); });
+      document.getElementById('settings-backdrop').addEventListener('click', (e) => { if (e.target.id === 'settings-backdrop') closeSettings(); });
+      document.getElementById('qs-ambient-btn').addEventListener('click', openAmbientMode);
+      document.getElementById('qs-personalize-btn').addEventListener('click', () => {
+        closeSettings();
+        runtime.activeTab = 'personalize';
+        renderMainView();
+      });
+      document.getElementById('qs-sys-settings-btn').addEventListener('click', () => {
+        if (window.AndroidTV) {
+          try { window.AndroidTV.openSettings(); return; } catch (e) {}
+        }
+        showToast('Available when running as Android TV APK');
+      });
+      document.getElementById('qs-playstore-real-btn').addEventListener('click', () => {
+        if (window.AndroidTV) {
+          try { window.AndroidTV.openPlayStore(); return; } catch (e) {}
+        }
+        closeSettings();
+        runtime.activeTab = 'playstore';
+        renderMainView();
+      });
+
+      document.querySelectorAll('.pic-btn').forEach(b => b.addEventListener('click', () => {
+        playSound('select');
+        prefs.pictureMode = b.dataset.pic;
+        savePrefs();
+        syncSettingsUI();
+        showToast(`Picture Mode: ${prefs.pictureMode}`);
+      }));
+
+      document.querySelectorAll('.snd-btn').forEach(b => b.addEventListener('click', () => {
+        playSound('select');
+        prefs.soundMode = b.dataset.snd;
+        savePrefs();
+        syncSettingsUI();
+        showToast(`Sound Mode: ${prefs.soundMode}`);
+      }));
+
+      document.getElementById('qs-vol-slider').addEventListener('input', (e) => {
+        prefs.volume = parseInt(e.target.value, 10);
+        prefs.muted = prefs.volume === 0;
+        savePrefs();
+        syncSettingsUI();
+      });
+
+      document.getElementById('qs-sound-toggle').addEventListener('click', () => {
+        prefs.uiSounds = !prefs.uiSounds;
+        savePrefs();
+        syncSettingsUI();
+      });
+
+      // Global Search
+      const searchInput = document.getElementById('global-search-input');
+      function openSearch() {
+        playSound('select');
+        runtime.activeOverlay = 'search';
+        const el = document.getElementById('search-overlay');
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        searchInput.value = '';
+        renderGlobalSearch('');
+        setTimeout(() => searchInput.focus(), 40);
+      }
+
+      function closeSearch() {
+        playSound('back');
+        runtime.activeOverlay = null;
+        const el = document.getElementById('search-overlay');
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function renderGlobalSearch(q) {
+        const term = q.trim().toLowerCase();
+        const matches = APP_CATALOG.filter(a => !term || a.name.toLowerCase().includes(term) || a.category.toLowerCase().includes(term)).slice(0, 12);
+        const grid = document.getElementById('global-search-results');
+        grid.innerHTML = matches.map(app => `
+          <button data-gs-app="${app.id}" class="glass-panel rounded-2xl p-4 flex items-center gap-3 text-left border border-white/10 hover:bg-white/10">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${app.bg} flex items-center justify-center flex-shrink-0">${app.icon}</div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-white truncate">${app.name}</p>
+              <p class="text-[11px] text-slate-400">${prefs.installedApps.includes(app.id) ? 'Installed' : 'Play Store'}</p>
+            </div>
+          </button>
+        `).join('');
+        grid.querySelectorAll('[data-gs-app]').forEach(btn => btn.addEventListener('click', () => {
+          closeSearch();
+          openAppModal(btn.dataset.gsApp);
+        }));
+      }
+
+      searchInput.addEventListener('input', () => renderGlobalSearch(searchInput.value));
+      document.getElementById('search-close-btn').addEventListener('click', closeSearch);
+
+      // Auto-Idle Timer
+      function resetIdleTimer() {
+        clearTimeout(runtime.idleTimer);
+        if (prefs.idleTimerSec > 0 && !runtime.activeOverlay) {
+          runtime.idleTimer = setTimeout(() => {
+            if (!runtime.activeOverlay) openAmbientMode();
+          }, prefs.idleTimerSec * 1000);
+        }
+      }
+
+      ['mousemove', 'keydown', 'click'].forEach(evt => window.addEventListener(evt, resetIdleTimer));
+
+      /* -------------------------------------------------------------------
+         13. BIND INTERACTIONS & D-PAD FOCUS ENGINE
+      ------------------------------------------------------------------- */
+      function bindMainInteractions() {
+        // Play Store search & categories
+        const psSearch = document.getElementById('playstore-search');
+        if (psSearch) {
+          psSearch.addEventListener('input', (e) => {
+            runtime.playSearch = e.target.value;
+            renderMainView();
+            const el = document.getElementById('playstore-search');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+        document.querySelectorAll('[data-play-cat]').forEach(btn => btn.addEventListener('click', () => {
+          playSound('select');
+          runtime.playCategory = btn.dataset.playCat;
+          renderMainView();
+        }));
+
+        // Personalize Studio controls
+        document.querySelectorAll('[data-set-wp]').forEach(btn => btn.addEventListener('click', () => {
+          playSound('select');
+          prefs.wallpaper = btn.dataset.setWp;
+          savePrefs();
+          applyWallpaper();
+          renderMainView();
+          showToast('Wallpaper updated');
+        }));
+
+        const uploadBtn = document.getElementById('btn-upload-wallpaper');
+        if (uploadBtn) {
+          uploadBtn.addEventListener('click', () => document.getElementById('custom-wallpaper-input').click());
+        }
+
+        const blurSlider = document.getElementById('wp-blur-slider');
+        if (blurSlider) {
+          blurSlider.addEventListener('input', (e) => {
+            prefs.wallpaperBlur = parseInt(e.target.value, 10);
+            document.getElementById('wp-blur-val').textContent = `${prefs.wallpaperBlur}px`;
+            applyWallpaper();
+            savePrefs();
+          });
+        }
+
+        const dimSlider = document.getElementById('wp-dim-slider');
+        if (dimSlider) {
+          dimSlider.addEventListener('input', (e) => {
+            prefs.wallpaperDim = parseInt(e.target.value, 10) / 100;
+            document.getElementById('wp-dim-val').textContent = `${e.target.value}%`;
+            applyWallpaper();
+            savePrefs();
+          });
+        }
+
+        const idleSel = document.getElementById('idle-timer-select');
+        if (idleSel) {
+          idleSel.addEventListener('change', (e) => {
+            prefs.idleTimerSec = parseInt(e.target.value, 10);
+            savePrefs();
+            resetIdleTimer();
+            showToast(prefs.idleTimerSec ? `Auto-Ambient set to ${prefs.idleTimerSec}s` : 'Auto-Ambient Off');
+          });
+        }
+
+        document.querySelectorAll('[data-set-ss]').forEach(btn => btn.addEventListener('click', () => {
+          playSound('select');
+          prefs.screensaver = btn.dataset.setSs;
+          savePrefs();
+          renderMainView();
+          showToast('Screensaver updated');
+        }));
+
+        document.querySelectorAll('[data-set-clock]').forEach(btn => btn.addEventListener('click', () => {
+          playSound('select');
+          prefs.clockStyle = btn.dataset.setClock;
+          savePrefs();
+          renderMainView();
+          updateAllClocks();
+        }));
+
+        document.querySelectorAll('[data-set-accent]').forEach(btn => btn.addEventListener('click', () => {
+          playSound('select');
+          prefs.accentColor = btn.dataset.setAccent;
+          savePrefs();
+          applyWallpaper();
+          renderMainView();
+          updateAllClocks();
+        }));
+
+        const fmtBtn = document.getElementById('clk-format-btn');
+        if (fmtBtn) fmtBtn.addEventListener('click', () => {
+          playSound('select');
+          prefs.clockFormat = prefs.clockFormat === '12h' ? '24h' : '12h';
+          savePrefs(); renderMainView(); updateAllClocks();
+        });
+
+        const secBtn = document.getElementById('clk-sec-btn');
+        if (secBtn) secBtn.addEventListener('click', () => {
+          playSound('select');
+          prefs.showSeconds = !prefs.showSeconds;
+          savePrefs(); renderMainView(); updateAllClocks();
+        });
+
+        const dwBtn = document.getElementById('clk-dw-btn');
+        if (dwBtn) dwBtn.addEventListener('click', () => {
+          playSound('select');
+          prefs.showDateWeather = !prefs.showDateWeather;
+          savePrefs(); renderMainView(); updateAllClocks();
+        });
+
+        // General action buttons
+        document.querySelectorAll('#main-view [data-action]').forEach(el => {
+          el.addEventListener('click', () => {
+            const act = el.dataset.action;
+            if (act === 'go-playstore') { playSound('select'); runtime.activeTab = 'playstore'; renderMainView(); }
+            else if (act === 'go-personalize') { playSound('select'); runtime.activeTab = 'personalize'; renderMainView(); }
+            else if (act === 'open-ambient') openAmbientMode();
+            else if (act === 'open-app-modal') openAppModal(el.dataset.appId);
+            else if (act === 'open-app-quick') {
+              const app = APP_CATALOG.find(a => a.id === el.dataset.appId);
+              if (app) launchAppRuntime(app);
+            } else if (act === 'play-demo') {
+              launchAppRuntime({ title: el.dataset.demoTitle, accent: prefs.accentColor });
+            }
+          });
+        });
+      }
+
+      // Custom Wallpaper FileReader
+      document.getElementById('custom-wallpaper-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          prefs.customWallpaperData = reader.result;
+          prefs.wallpaper = 'custom';
+          savePrefs();
+          applyWallpaper();
+          showToast('Custom wallpaper applied!');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Top bar bindings
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+        playSound('select');
+        runtime.activeTab = btn.dataset.tab;
+        renderMainView();
+      }));
+
+      document.getElementById('btn-search').addEventListener('click', openSearch);
+      document.getElementById('btn-settings').addEventListener('click', openSettings);
+      document.getElementById('btn-ambient-quick').addEventListener('click', openAmbientMode);
+      document.getElementById('btn-notifs').addEventListener('click', () => {
+        playSound('select');
+        showToast('System up to date • Android TV 14');
+      });
+      document.getElementById('btn-profile').addEventListener('click', () => {
+        playSound('select');
+        runtime.profileIdx = (runtime.profileIdx + 1) % runtime.profiles.length;
+        const p = runtime.profiles[runtime.profileIdx];
+        const av = document.getElementById('profile-avatar');
+        av.textContent = p.initial;
+        av.className = `w-7 h-7 rounded-full bg-gradient-to-tr ${p.grad} flex items-center justify-center text-xs font-bold text-white`;
+        document.getElementById('profile-name').textContent = p.name;
+        showToast(`Switched to ${p.name}`);
+      });
+
+      // Virtual Remote
+      const remotePanel = document.getElementById('virtual-remote');
+      document.getElementById('remote-toggle-btn').addEventListener('click', () => {
+        playSound('select');
+        remotePanel.classList.toggle('hidden');
+        remotePanel.classList.toggle('flex');
+      });
+
+      remotePanel.querySelectorAll('[data-remote]').forEach(btn => btn.addEventListener('click', () => {
+        const cmd = btn.dataset.remote;
+        if (['up', 'down', 'left', 'right'].includes(cmd)) moveFocus(cmd);
+        else if (cmd === 'ok') activateFocused();
+        else if (cmd === 'back') handleBack();
+        else if (cmd === 'home') {
+          closeAllOverlays();
+          runtime.activeTab = 'home';
+          renderMainView();
+          playSound('select');
+        } else if (cmd === 'settings') openSettings();
+        else if (cmd === 'power') {
+          if (runtime.activeOverlay === 'ambient') closeAmbientMode();
+          else openAmbientMode();
+        } else if (cmd === 'assistant') {
+          playSound('select');
+          const a = document.getElementById('assistant-overlay');
+          a.classList.remove('hidden');
+          setTimeout(() => a.classList.add('hidden'), 2800);
+        } else if (cmd === 'vol-up') {
+          prefs.volume = Math.min(100, prefs.volume + 5);
+          prefs.muted = false; savePrefs(); syncSettingsUI();
+          showToast(`Volume ${prefs.volume}%`);
+        } else if (cmd === 'vol-down') {
+          prefs.volume = Math.max(0, prefs.volume - 5);
+          prefs.muted = prefs.volume === 0; savePrefs(); syncSettingsUI();
+          showToast(`Volume ${prefs.volume}%`);
+        } else if (cmd === 'mute') {
+          prefs.muted = !prefs.muted; savePrefs(); syncSettingsUI();
+          showToast(prefs.muted ? 'Muted' : `Volume ${prefs.volume}%`);
+        }
+      }));
+
+      // Spatial D-Pad Navigation
+      function getNavRows() {
+        const map = new Map();
+        document.querySelectorAll('#app-shell [data-nav-row]').forEach(el => {
+          const r = parseInt(el.dataset.navRow, 10);
+          if (!map.has(r)) map.set(r, []);
+          map.get(r).push(el);
+        });
+        return Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+      }
+
+      function applyFocus(r, c) {
+        const rows = getNavRows();
+        if (!rows.length) return;
+        r = Math.max(0, Math.min(r, rows.length - 1));
+        c = Math.max(0, Math.min(c, rows[r].length - 1));
+        runtime.focusRow = r;
+        runtime.focusCol = c;
+        document.querySelectorAll('.tv-focusable.is-focused').forEach(el => el.classList.remove('is-focused'));
+        const target = rows[r][c];
+        if (target) {
+          target.classList.add('is-focused');
+          target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        }
+      }
+
+      function moveFocus(dir) {
+        if (runtime.activeOverlay === 'ambient') {
+          if (dir === 'down') showAmbientDock();
+          return;
+        }
+        if (runtime.activeOverlay) return;
+        const rows = getNavRows();
+        if (!rows.length) return;
+        let r = runtime.focusRow, c = runtime.focusCol;
+        if (dir === 'left') c = Math.max(0, c - 1);
+        else if (dir === 'right') c = Math.min(rows[r].length - 1, c + 1);
+        else if (dir === 'up') { r = Math.max(0, r - 1); c = Math.min(c, rows[r].length - 1); }
+        else if (dir === 'down') { r = Math.min(rows.length - 1, r + 1); c = Math.min(c, rows[r].length - 1); }
+        playSound('move');
+        applyFocus(r, c);
+      }
+
+      function activateFocused() {
+        if (runtime.activeOverlay) return;
+        const rows = getNavRows();
+        const row = rows[runtime.focusRow];
+        const el = row ? row[runtime.focusCol] : null;
+        if (el) { playSound('select'); el.click(); }
+      }
+
+      function closeAllOverlays() {
+        if (runtime.activeOverlay === 'modal') closeAppModal();
+        else if (runtime.activeOverlay === 'runtime') closeAppRuntime();
+        else if (runtime.activeOverlay === 'search') closeSearch();
+        else if (runtime.activeOverlay === 'settings') closeSettings();
+        else if (runtime.activeOverlay === 'ambient') closeAmbientMode();
+      }
+
+      function handleBack() {
+        if (runtime.activeOverlay) closeAllOverlays();
+        else if (runtime.activeTab !== 'home') {
+          playSound('back');
+          runtime.activeTab = 'home';
+          renderMainView();
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) {
+          if (e.key === 'Escape') handleBack();
+          return;
+        }
+        if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); handleBack(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); moveFocus('up'); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); moveFocus('down'); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); moveFocus('left'); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); moveFocus('right'); }
+        else if (e.key === 'Enter') { e.preventDefault(); activateFocused(); }
+      });
+
+      window.addEventListener('resize', () => {
+        wpCanvas.width = window.innerWidth;
+        wpCanvas.height = window.innerHeight;
+        if (runtime.activeOverlay === 'ambient') {
+          ambientCanvas.width = window.innerWidth;
+          ambientCanvas.height = window.innerHeight;
+        }
+      });
+
+      /* -------------------------------------------------------------------
+         14. INITIALIZE ON WINDOW LOAD
+      ------------------------------------------------------------------- */
+      let initialized = false;
+      function initApp() {
+        if (initialized) return;
+        initialized = true;
+        try {
+          applyWallpaper();
+          syncSettingsUI();
+          renderMainView();
+          updateAllClocks();
+          setInterval(updateAllClocks, 1000);
+          resetIdleTimer();
+        } catch (err) {
+          console.error('Android TV OS initialization error:', err);
+        }
+      }
+
+      window.onload = initApp;
+      if (document.readyState === 'complete') {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
